@@ -1,0 +1,1 @@
+AWS AI Observability · Based on the open-source [AWS Observability Best Practices](https://aws-observability.github.io/observability-best-practices/) guide ([MIT-0 license](https://github.com/aws-observability/observability-best-practices/blob/main/LICENSE)).
