@@ -1,0 +1,11 @@
+{
+  "title": {
+    "message": "AWS オブザーバビリティベストプラクティス"
+  },
+  "item.label.Events": {
+    "message": "イベント"
+  },
+  "item.label.GitHub": {
+    "message": "GitHub"
+  }
+}
