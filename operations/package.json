@@ -1,0 +1,35 @@
+{
+  "name": "aiops-operations",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node --import tsx src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "verify:local": "node scripts/verify-local.mjs",
+    "verify:aws:mock": "node --import tsx scripts/verify-aws-mock.ts",
+    "probe:live": "node --import tsx scripts/probe-live.ts",
+    "evaluate": "node --import tsx scripts/evaluate.ts",
+    "evaluate:ai": "node --import tsx scripts/evaluate-ai.ts",
+    "storage": "node --import tsx scripts/storage.ts",
+    "release": "node --import tsx scripts/release.ts",
+    "verify:resilience": "node --import tsx scripts/verify-resilience.ts",
+    "check:release": "node --import tsx scripts/check-release.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "3.1175.0",
+    "@aws-sdk/client-cloudwatch": "3.1175.0",
+    "@aws-sdk/client-cloudwatch-logs": "3.1175.0",
+    "@aws-sdk/client-sts": "3.1175.0",
+    "@aws-sdk/client-xray": "3.1175.0",
+    "tsx": "4.23.15"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "typescript": "5.9.3"
+  }
+}
