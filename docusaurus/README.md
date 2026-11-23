@@ -46,25 +46,21 @@ This command generates static content into the `build` directory and can be serv
 
 ### Deployment
 
-Using SSH with yarn:
-```
-$ USE_SSH=true yarn deploy 
-```
+GitHub Actions builds and deploys `main` automatically to
+https://pramodbn27.github.io/ai-observability-on-aws/ using
+`.github/workflows/docs-ci.yaml`. GitHub Pages uses the **GitHub Actions** source.
+You can also run **Deploy GitHub Pages** manually from the Actions tab.
 
-Using SSH with npm:
-```
-$ USE_SSH=true  npm run serve
-```
+To reproduce the hosted build locally:
 
-Not using SSH:
-
-```
-$ GIT_USER=<Your GitHub username> yarn deploy
+```bash
+SITE_BASE_URL=/ai-observability-on-aws/ npm run build
 ```
 
-If you are using GitHub pages for hosting, this command is a convenient way to build the website and push to the `gh-pages` branch.
-
-
+Without `SITE_BASE_URL`, the local site keeps `/observability-best-practices/`
+for compatibility with the operations server. GitHub Pages serves static pages;
+the authenticated operations API still requires the local backend described in
+[operations/README.md](../operations/README.md).
 
 ## Security
 

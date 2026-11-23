@@ -13,15 +13,16 @@ const config = {
   favicon: 'img/aiops-mark.svg',
 
   // Set the production url of your site here
-  url: 'https://aws-observability.github.io/',
+  url: 'https://pramodbn27.github.io',
   // Set the /<baseUrl>/ pathname under which your site is served
   // For GitHub pages deployment, it is often '/<projectName>/'
-  baseUrl: '/observability-best-practices/',
+  // Keep the local operations server's path; Pages sets its repository path.
+  baseUrl: process.env.SITE_BASE_URL || '/observability-best-practices/',
 
   // GitHub pages deployment config.
   // If you aren't using GitHub pages, you don't need these.
-  organizationName: 'AWS', // Usually your GitHub org/user name.
-  projectName: 'AWS Observability best practices', // Usually your repo name.
+  organizationName: 'pramodbn27',
+  projectName: 'ai-observability-on-aws',
 
   trailingSlash: true,
   onBrokenLinks: 'warn',
