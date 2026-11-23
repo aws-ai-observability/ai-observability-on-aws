@@ -1,0 +1,46 @@
+name: Operations validation
+on:
+  pull_request:
+    paths:
+      - 'operations/**'
+      - 'docusaurus/**'
+      - '.github/workflows/operations-validation.yaml'
+  push:
+    branches: [main, master]
+    paths:
+      - 'operations/**'
+      - 'docusaurus/**'
+      - '.github/workflows/operations-validation.yaml'
+permissions:
+  contents: read
+concurrency:
+  group: operations-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  local-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      OPS_REASONING_MODE: guided
+      OPS_TELEMETRY_MODE: aws-mock
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            operations/package-lock.json
+            docusaurus/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pyyaml cfn-lint
+      - run: npm ci
+        working-directory: operations
+      - run: npm ci
+        working-directory: docusaurus
+      - run: cfn-lint operations/deployment/telemetry-preparation.template.json
+      - name: Type checks, tests, evaluations, resilience, site, and release package
+        run: npm run check:release -- "$RUNNER_TEMP/aiops-releases"
+        working-directory: operations
