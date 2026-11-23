@@ -1,0 +1,1 @@
+"use strict";(self.webpackChunkobservability_best_practices=self.webpackChunkobservability_best_practices||[]).push([[9708],{3188:e=>{e.exports=JSON.parse('{"name":"docusaurus-plugin-content-docs","id":"learn"}')}}]);
