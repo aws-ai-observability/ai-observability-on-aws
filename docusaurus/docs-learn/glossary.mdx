@@ -1,0 +1,251 @@
+---
+title: Observability and OpenTelemetry glossary
+sidebar_label: Glossary
+description: A practical reference for telemetry signals, OpenTelemetry pipelines, correlation, and reliability terms.
+slug: /glossary
+pagination_prev: checkout-incident
+pagination_next: null
+---
+
+<div className="eyebrow">Learn / Reference</div>
+
+# Observability and OpenTelemetry glossary
+
+<p className="lesson-intro">Use this reference while reading a guide or investigating a failure. Definitions focus on what a term helps you do, with links back to practical examples.</p>
+
+## Signals and measurements
+
+### Telemetry
+
+Information emitted by a system about its behavior. Metrics, logs, and traces
+provide different views; shared identity and time make them useful together.
+
+### Metric
+
+A measurement aggregated over time or attributes. Use it to understand scope,
+trends, and alert conditions, then investigate individual operations with other
+signals. See [the Foundations signal table](./foundations.mdx#know-what-each-signal-tells-you).
+
+### Counter
+
+An instrument for accumulating occurrences or amounts. Process restarts can
+reset exported cumulative values; use counter-aware queries when calculating rates.
+
+### Gauge
+
+A current value that can rise or fall, such as queue depth or temperature. A
+change in gauge value is not automatically a count of events.
+
+### Histogram
+
+A distribution of observations, such as request durations. Bucket boundaries
+control what detail you retain; averages alone do not describe the slowest tail.
+
+### Percentile
+
+A value below which a stated proportion of observations fall. For example, p95
+latency describes the 95th-percentile duration for a defined population/window.
+Do not average percentiles from separate services to obtain an overall percentile.
+
+### Cardinality
+
+The number of distinct values or label combinations represented. In metrics,
+unbounded request IDs or user IDs can create large numbers of time series.
+Use bounded dimensions and reserve individual request identity for logs/traces.
+
+### Structured log
+
+A record with predictable fields such as severity, service, message, and trace ID.
+It makes filtering and correlation more reliable than parsing arbitrary text.
+
+### Profile
+
+A view of resource consumption at code level, often built from repeated samples.
+Use CPU or allocation profiles to narrow a resource symptom to specific code;
+profiles are different from a request trace.
+
+### Event
+
+A time-associated observation or change, such as a deployment or configuration
+update. Events can be represented as structured logs; they need not imply a
+separate telemetry store.
+
+## Traces and context
+
+### Span
+
+An operation with identity, timing, attributes, and optional events/status. A
+server span can describe an incoming request; a client span can describe its
+outbound dependency call.
+
+### Trace
+
+Related spans describing connected work across a request or workflow. Inspect
+relationships as well as timing. See [the lab's connected trace](./instrumentation-lab.mdx#inspect-a-connected-trace).
+
+### Trace ID
+
+The identifier shared by spans in a trace. Use it to pivot between a request and
+its log records. A trace ID is correlation data, not proof of identity or permission.
+
+### Span ID
+
+The identifier for one span. Different operations in the same trace have distinct
+span IDs, with parent relationships or links connecting their work.
+
+### Context propagation
+
+Passing context across execution or process boundaries so downstream work can
+be correlated. Instrumentation can inject/extract HTTP headers or message
+metadata. See [the lab instrumentation](./instrumentation-lab.mdx#read-the-instrumentation).
+
+### W3C Trace Context
+
+A standard HTTP representation of tracing context using `traceparent` and
+`tracestate`. Compatible propagators let different services exchange context;
+verify behavior at trust boundaries. See the [W3C specification](https://www.w3.org/TR/trace-context/).
+
+### Baggage
+
+Additional contextual key/value data that can travel with a request. It is
+separate from span attributes, can cross service boundaries, and must not carry
+secrets or serve as authorization. See [OpenTelemetry baggage](https://opentelemetry.io/docs/concepts/signals/baggage/).
+
+### Sampling
+
+Selecting which trace data to retain. Head-based decisions occur early; tail-based
+sampling can use information from collected spans before deciding. Sampling and
+export loss mean a missing trace cannot alone establish that no request occurred.
+See [OpenTelemetry sampling](https://opentelemetry.io/docs/concepts/sampling/).
+
+## OpenTelemetry and pipelines
+
+### API
+
+The interface that application/library instrumentation calls to create or relate
+telemetry. It is separate from the SDK implementation that processes it.
+
+### SDK
+
+A language-specific implementation that connects API calls to signal processing
+and export. Initialize providers before expecting instrumentation to emit useful
+telemetry. See [where OTel fits](./foundations.mdx#where-opentelemetry-fits).
+
+### Automatic and manual instrumentation
+
+Automatic instrumentation captures supported framework/library behavior. Manual
+instrumentation adds application-specific operations and measurements. Combine
+them deliberately to avoid duplicate spans for the same operation.
+
+### Resource attributes
+
+Properties describing the entity producing telemetry, such as `service.name`
+and `service.version`. They answer who produced the data, rather than what
+happened in a specific request.
+
+### Semantic conventions
+
+Shared names and meanings for telemetry attributes and operations. They improve
+consistency across libraries/backends. Track convention versions rather than
+assuming every emitted field has the same meaning forever. See
+[OpenTelemetry semantic conventions](https://opentelemetry.io/docs/concepts/semantic-conventions/).
+
+### OTLP
+
+OpenTelemetry Protocol, used to transport telemetry between SDKs, Collectors,
+and compatible backends. HTTP and gRPC are distinct transports; endpoints and
+exporter configuration must match. This lab uses OTLP over HTTP.
+
+### Collector
+
+A separate telemetry process that receives, processes, and exports data. It can
+run near applications as an agent or centrally as a gateway. It is not itself
+a general-purpose historical query backend.
+
+### Receiver, processor, and exporter
+
+A receiver accepts data, a processor modifies or controls it, and an exporter
+sends it onward. Define components and enable them in the appropriate signal
+pipeline. See [Collector components](https://opentelemetry.io/docs/collector/components/).
+
+### Connector
+
+A Collector component connecting pipelines, acting as an exporter on one side
+and a receiver on the other. A processor transforms data inside its pipeline;
+a connector can link signal pipelines.
+
+### Batching, queues, and backpressure
+
+Batching groups records for efficient export. Queues buffer temporary delivery
+problems. Backpressure occurs when a downstream stage cannot keep up. Buffers
+are finite; configure limits, observe failures, and understand drop/retry behavior.
+
+### Retention
+
+How long data remains available. Choose it separately for each signal and storage
+system. Shorter retention can reduce cost while limiting investigations into
+older incidents.
+
+## Reliability and operations
+
+### SLI
+
+Service level indicator: a quantitative measure of service behavior, such as the
+proportion of valid checkout requests that succeed. Define the population,
+measurement source, and time window.
+
+### SLO
+
+Service level objective: the target for an SLI over a defined period. A 99.9%
+success target is incomplete without defining requests, exclusions, and window.
+
+### SLA
+
+Service level agreement: a commitment with agreed consequences. It may be
+informed by SLOs but is not interchangeable with an internal operational target.
+
+### Error budget and burn rate
+
+An error budget is the amount of unreliability allowed by an SLO. Burn rate
+expresses how quickly that allowance is being consumed relative to its intended
+pace. Multi-window alerts check sustained and shorter-term behavior together.
+See the [SRE Workbook's SLO alerting chapter](https://sre.google/workbook/alerting-on-slos/).
+
+### RED, USE, and Golden Signals
+
+Frameworks for selecting useful measurements. RED focuses on service request
+rate, errors, and duration; USE on resource utilization, saturation, and errors;
+Golden Signals on latency, traffic, errors, and saturation. See
+[measurement frameworks](./foundations.mdx#choose-measurements-with-purpose).
+
+### Synthetic monitoring and RUM
+
+Synthetic monitoring sends controlled probes or transactions. Real user monitoring
+(RUM) observes actual user interactions. They cover different populations and
+should not be treated as equivalent measures.
+
+### MTTD and MTTR
+
+Mean time to detect and mean time to recover/repair/resolve, depending on the
+organization's definition. Specify start/end events and exclusions before
+comparing numbers across teams or incidents.
+
+### Correlation and root cause
+
+Correlation connects observations by time, identity, or relationships. A root-cause
+claim requires evidence of the mechanism explaining the failure. Nearby deployment
+timing alone does not establish that mechanism. Practice this distinction in the
+[checkout walkthrough](./checkout-incident.mdx#test-the-cause-against-other-evidence).
+
+### AIOps
+
+Using AI and statistical techniques to assist operational detection, investigation,
+and response. Findings should be grounded in evidence with visible uncertainty;
+a model's output is not authorization to execute a change.
+
+## Continue learning
+
+- [Return to Foundations](./foundations.mdx).
+- [Run the OpenTelemetry lab](./instrumentation-lab.mdx).
+- [Investigate the checkout failure](./checkout-incident.mdx).
+- [Explore AWS alarm design](/solutions/cloudwatch-alarms-alerting/).

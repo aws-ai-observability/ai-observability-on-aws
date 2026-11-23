@@ -1,0 +1,137 @@
+---
+title: Approve, respond, and verify
+sidebar_label: Controlled response
+slug: /controlled-response
+description: Review an allowlisted simulated runbook, approve its exact change, verify fresh evidence, and practice rollback.
+pagination_prev: proactive-incidents
+pagination_next: null
+---
+
+# Approve, respond, and verify
+
+An investigation suggests what to check. A response changes a defined target.
+Treat the decision to act, execution, and evidence of recovery as separate steps.
+A successful command does not establish a healthy service.
+
+This lesson changes only persisted simulator state. It does not modify AWS
+resources, the Docker lab, or a real inventory endpoint. The example is useful
+for practicing approval boundaries and interpreting recovery evidence.
+
+## Prerequisites and objectives
+
+Complete [incident triage](./proactive-incidents.mdx), start the backend in
+`aws-mock` mode, sign in, and load the checkout alert scenario. The request-failure
+incident must have an active alert and a completed investigation supporting the
+inventory configuration hypothesis. No Docker, AWS credentials, or model access
+is needed for this exercise.
+
+By the end, you should be able to distinguish a proposal from approval, identify
+when a prior approval is stale, evaluate fresh recovery evidence, and explain
+why a rollback can restore a known fault.
+
+## Review the proposed change
+
+1. Open the request-failure incident at [Incidents](/incidents/).
+2. Under **Controlled response**, choose **Prepare endpoint correction**.
+3. Review the fixed account placeholder, Region, checkout service, current and
+   proposed endpoint, deployment version, and workload revision.
+4. Read the impact, prerequisites, and rollback plan. Open the source
+   investigation to review the evidence behind its configuration hypothesis.
+
+The allowlisted correction changes the simulated inventory endpoint from port
+9999 to port 8081 and advances the simulated version. It accepts no arbitrary
+commands, URLs, model choices, or AWS targets.
+
+A proposal expires after ten minutes. Its digest binds its target, parameters,
+source evidence, expiry, impact, prerequisites, and rollback plan. Approval is
+also bound to the authenticated operator session and current workload revision.
+Changing incident state or evidence invalidates the proposal's context.
+
+## Approve and execute
+
+Select the review checkbox and choose **Approve this simulated change**.
+Approval records the single local operator identity and time; it does not execute
+the change. Choose **Execute approved simulation** to run the approved action.
+
+The backend rechecks approval, session, expiry, incident context, allowlisted
+parameters, and workload revision immediately before the state/result commit.
+An approval from another session cannot execute it. Logging out invalidates the
+session; restarting the backend revokes unexecuted approvals. Interrupted runs
+are recorded and are never automatically replayed.
+
+One response runs at a time. Duplicate delivery of the same completed execution
+returns its original result instead of applying another change. A stale proposal
+cannot overwrite a newer simulated configuration.
+
+## Verify fresh observations
+
+The executor creates a new operation identity and observes the resulting
+simulated deployment. Recovery requires:
+
+- Exactly 20 distinct fresh simulated request checks, all successful.
+- Matching execution identity, deployment version, endpoint, and post-change time.
+- A checkout trace with a connected inventory dependency span, no errors, and a
+  trace/span identity matching a fresh request record.
+
+Inspect **Fresh verification evidence** to see configuration, request counts,
+request records, and the connected trace. Existing failure snapshots remain
+unchanged. A new manual investigation uses the simulator's updated endpoint and
+version, so it can distinguish the corrected state from the earlier incident.
+
+| Result | Meaning |
+| --- | --- |
+| `recovered` | This fresh simulated sample satisfies the recovery checks |
+| `failed` | The change applied, but fresh requests or dependency spans still fail |
+| `inconclusive` | Fresh matching request/trace evidence is incomplete |
+| `rolled-back` | The prior simulated configuration was restored and checked; it can still fail |
+
+A recovery result applies to this controlled sample. It does not establish live
+AWS recovery or sustained reliability. The incident stays open until an operator
+reviews the outcome and chooses to resolve it; historical alert evidence remains.
+
+## Practice rollback and failure paths
+
+While the incident remains active, choose **Prepare rollback for separate
+approval**. This creates a new proposal with its own digest, expiry, scope, and
+approval. The correction's approval cannot authorize the rollback.
+
+Review the impact carefully: restoring port 9999 returns to the known faulty
+configuration. After separate approval and execution, the expected result is
+`rolled-back`, with failures in the restored workload. It must not be labeled
+recovered. A new investigation again sees those failures.
+
+For other exercises, choose one server setting at startup:
+
+| `OPS_RESPONSE_SCENARIO` | Behavior |
+| --- | --- |
+| `recovered` | Default: correction passes fresh request/trace checks |
+| `failure` | Correction applies but fresh requests still fail |
+| `missing-evidence` | Correction applies but the verification trace is absent |
+| `execution-error` | Executor rejects the action before applying it |
+| `timeout` | One-second simulation deadline expires before applying it |
+| `rollback-failure` | Correction succeeds; a separately approved rollback fails |
+
+Use a separate `OPS_DATA_DIR` for each independent exercise. Restarting preserves
+workload revisions and audit history; it does not reset them. On failed or
+inconclusive verification, inspect evidence and escalate or review a separate
+rollback. There is no automatic remediation retry.
+
+## Keep the incident record
+
+Choose **Export response report** after an execution attempt. The JSON report
+includes the scoped proposal, operator approval, execution output, verification
+evidence, audit history, and suggested follow-up work. It keeps the configuration
+cause qualified as a hypothesis. Reports survive backend restarts and omit
+session hashes.
+
+Response records are capped at 100 proposals and one MiB, with 30-day retention
+applied at startup and mutation. This is a local simulation audit record, not a
+production identity or tamper-proof audit system.
+
+## Knowledge check
+
+- Why can a changed workload revision invalidate an approval even when the
+  requested endpoint is unchanged?
+- What distinguishes a successful execution from verified recovery?
+- Why does restoring the previous configuration require another approval?
+- What evidence would still be needed before using this flow against real AWS?

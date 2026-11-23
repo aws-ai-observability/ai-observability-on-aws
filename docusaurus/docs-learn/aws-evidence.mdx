@@ -1,0 +1,184 @@
+---
+title: Prepare AWS evidence collection
+sidebar_label: AWS evidence collection
+description: Understand the assumed CloudWatch telemetry contract and verify bounded evidence retrieval without an AWS account.
+slug: /aws-evidence
+pagination_prev: operations-workspace
+pagination_next: null
+---
+
+<div className="eyebrow">Learn / AWS integration</div>
+
+# Prepare AWS evidence collection
+
+Reliable AI investigations begin with identifiable, bounded evidence. The AWS
+connector uses CloudWatch metric/log and X-Ray trace API commands, with injected
+responses so its behavior can be checked before connecting an account.
+
+:::info Current integration status
+This connector is tested with in-memory responses. It does not create AWS
+clients or read credentials. The [investigation workspace](./operations-workspace.mdx)
+uses local telemetry by default; an explicit AWS simulation mode connects this
+connector to its authenticated API using in-memory responses. Live AWS access and model validation remain pending.
+:::
+
+## Assumed telemetry contract
+
+These names describe the intended development environment. They do not claim
+that resources exist. There is no deployment or account provisioning in this step.
+
+| Setting | Assumption |
+| --- | --- |
+| Account | `ACCOUNT_ID_PENDING` |
+| Region | `us-east-1` |
+| Service | `checkout` |
+| Metric namespace | `AIOps/Checkout` |
+| Metric names | `Requests`, `Errors` |
+| Metric dimension | `Service=checkout` |
+| Log group | `/aiops/development/checkout` |
+| Window | Up to 120 minutes |
+
+The application or telemetry pipeline must explicitly publish these metrics.
+OpenTelemetry instrumentation does not automatically create this namespace,
+dimension, or naming convention. The planned contract uses request and error
+counts aggregated with `Sum` over 60-second periods. Missing points remain
+missing; they are not converted into successful requests or zero errors.
+
+Logs are JSON records with `service.name`, a known event `message`, and optional
+`service.version`, `trace_id`, and `span_id`. Supported event names are
+`checkout.failed`, `checkout.completed`, `deployment.configured`, and
+`inventory.request.failed`. Retrieval keeps those fields and the event timestamp;
+it omits arbitrary application payloads. Correlation identifiers help locate
+related spans, but do not by themselves establish causation.
+
+## Trace and change-event contracts
+
+The trace adapter uses a fixed `service("checkout")` filter with
+[GetTraceSummaries](https://docs.aws.amazon.com/xray/latest/api/API_GetTraceSummaries.html),
+then requests at most five IDs with
+[BatchGetTraces](https://docs.aws.amazon.com/xray/latest/api/API_BatchGetTraces.html).
+This path requires X-Ray indexing. AWS documents that BatchGetTraces cannot find
+traces when Transaction Search is enabled; choose and validate a different
+retrieval path for that environment before live integration.
+
+The supported trace document has a checkout server segment, an
+`annotations.service_version` value, and selected checkout/inventory subsegments.
+The adapter retains IDs, timing, version, error indicators, and allowlisted
+inventory endpoints. It omits arbitrary metadata, headers, exceptions, and URLs.
+Segment and span limits remain visible as coverage gaps. See
+[X-Ray segment documents](https://docs.aws.amazon.com/xray/latest/devguide/xray-api-segmentdocuments.html).
+
+Deployment/configuration records use a separate CloudWatch log group,
+`/aiops/development/changes`. They are application/CI events with `service.name`,
+`service.version`, `message: "deployment.configured"`, `change_id`, and
+`inventory_url`. The event's CloudWatch timestamp is the change timestamp for
+this contract. A live publisher must emit that timestamp accurately; ingestion
+time or a delayed notification is not interchangeable with change time.
+Only `http://inventory:8081` and `http://inventory:9999` are retained for this
+reference workload. These records are not a CloudTrail or EventBridge adapter.
+
+A deployment hypothesis requires all of the following:
+
+- A failed inventory span targets the recorded endpoint on port 9999.
+- A checkout failure log matches the trace ID, a selected span ID, and version,
+  with a log timestamp within one second of the request interval.
+- The latest prior configuration for that version records the same endpoint.
+- No contradictory configuration at that timestamp makes the endpoint ambiguous.
+
+The X-Ray ID's hexadecimal components are joined to match the 32-character trace
+ID retained in logs. The reference workload expects port 8081; this fact supports
+checking the configuration but does not establish the sole cause of failure.
+A later configuration or a different version cannot explain an older request
+merely because both appear in the same window.
+
+The timeline combines bounded logs, request traces, and configuration events.
+The `recovery` fixture includes an earlier failure and a later corrected version
+with a successful trace. Historical failures remain visible, and a successful
+sample does not establish current recovery.
+
+## Check the connector locally
+
+From a repository checkout:
+
+```bash
+cd operations
+npm ci
+npm run typecheck
+npm test
+npm run verify:aws:mock
+```
+
+The final command prints a four-source investigation from in-memory SDK responses,
+including a cited configuration hypothesis and an evidence-linked timeline. No
+AWS profile, credentials, account, Docker containers, or model access is needed.
+Its `aws.validation` field is `mock-only`, and its account field remains a placeholder.
+Illustrative requests and errors are fixture values, not measurements from AWS.
+
+Each evidence record includes an ID, source, retrieval time, query parameters,
+summary, and sanitized data. The retrieval time records when the local connector
+handled the response; it is distinct from the fixture's telemetry timestamp.
+
+## Use simulated evidence in the workspace
+
+Build the website and configure an operator password following the
+[workspace setup](./operations-workspace.mdx). Then start the backend:
+
+```bash
+cd operations
+OPS_TELEMETRY_MODE=aws-mock OPS_REASONING_MODE=guided npm start
+```
+
+Open the Investigate page and sign in. The page labels the environment and results
+as simulated AWS data, including the placeholder account and assumed Region.
+Docker and AWS credentials are not required. The backend accepts only checkout
+questions in the configured environment and supported windows; accounts, Regions,
+resource names, and custom queries cannot be supplied by the caller.
+
+Set `OPS_AWS_MOCK_SCENARIO` at startup to `failure`, `healthy`, `empty`, `denied`,
+`timeout`, `version-mismatch`, `missing-traces`, `missing-changes`, or `recovery`
+to explore those responses. Empty or unavailable evidence produces an
+inconclusive result. Error counts are not converted into an assumed error ratio.
+Save or export a result to retain its scope and simulation status. Records from
+another environment are unavailable through this backend's evidence endpoints.
+
+This verifies the application flow with fixtures. It does not validate AWS account
+identity, permissions, or live telemetry. Model calls are disabled in this mode.
+
+## Understand retrieval limits
+
+The connector permits two pages each for metrics, request logs, and change logs,
+one trace-summary page and one trace batch, with eight SDK-shaped calls total,
+and a shared eight-second deadline. It requests at most 244 metric points per page
+and retains at most 200 structured log records. Invalid numeric values,
+out-of-window records, and unsupported log payloads are omitted.
+
+CloudWatch Logs can return an empty page with a continuation token. Continue
+until the token is absent or a configured limit is reached. The connector also
+stops repeated tokens and records incomplete coverage. See
+[FilterLogEvents](https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_FilterLogEvents.html).
+
+Metric responses can include partial data or pagination. Preserve that limitation
+alongside the retrieved points rather than silently treating them as a complete
+population. See
+[GetMetricData](https://docs.aws.amazon.com/AmazonCloudWatch/latest/APIReference/API_GetMetricData.html)
+and [MetricDataResult](https://docs.aws.amazon.com/AmazonCloudWatch/latest/APIReference/API_MetricDataResult.html).
+
+## Connect an account in a later integration step
+
+Before enabling live AWS transports in the authenticated workspace, replace the
+assumptions with a verified account and Region, enforce caller/account matching,
+and confirm the telemetry resource and dimension contract. Add scoped read-only
+authorization and a reviewed data-handling policy before enabling SDK transports.
+The browser and natural-language questions must not select accounts, resource
+names, credentials, or arbitrary AWS queries.
+
+X-Ray and structured change-log adapters now support the simulated cross-signal
+workflow. Before live use, verify X-Ray indexing or select an appropriate trace
+retrieval path for Transaction Search, and implement the change-event publisher.
+Validate the account identity, bounded sampling, and gaps against live sources.
+Then validate healthy,
+failure, missing-permission, incomplete-data, and recovery scenarios against the
+connected environment. A successful mock check does not complete those checks.
+
+Continue with the [checkout incident walkthrough](./checkout-incident.mdx) to
+practice separating observations, hypotheses, and recovery evidence.

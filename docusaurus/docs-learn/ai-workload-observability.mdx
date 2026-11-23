@@ -1,0 +1,175 @@
+---
+title: Observe an AI investigation assistant
+sidebar_label: AI workload observability
+slug: /ai-workload-observability
+description: Follow connected agent stages, distinguish reliability from answer quality, and compare versions without live model calls.
+pagination_prev: controlled-response
+pagination_next: null
+---
+
+# Observe an AI investigation assistant
+
+A successful model request can still produce a poor answer. An agent can also
+fail before producing an answer because retrieval, a tool, or the provider was
+unavailable. Observe the execution path, usage, and quality separately so one
+number does not hide the other problems.
+
+This exercise uses a bounded checkout-investigation assistant harness. Timing
+and token usage come from fixtures, and the price table is fictional. It makes
+no model, AWS, network-tool, or remediation calls.
+
+## Start the workspace
+
+Follow the [operations setup](./operations-workspace.mdx), set the operator
+password, and start the backend:
+
+```bash
+cd operations
+OPS_TELEMETRY_MODE=aws-mock OPS_REASONING_MODE=guided npm start
+```
+
+Open [AI Workloads](/ai-workloads/) from the AIOps menu and sign in. The page
+shares the authenticated operations session. Capture is off by default.
+
+The prerequisites are the [observability foundations](./foundations.mdx) and an
+understanding of [evidence-backed investigations](./aws-evidence.mdx). By the end,
+you should be able to locate a failed agent stage, distinguish operational
+failure from unsupported answer content, interpret missing usage, and evaluate
+versions on the same cases.
+
+## Follow a connected agent trace
+
+Choose a dataset case, model fixture, prompt version, and operational scenario.
+Select **Run simulation**, then inspect the connected stages:
+
+```text
+invoke_agent checkout-investigation-assistant
+  retrieve curated checkout evidence
+  chat model (plan)
+  execute_tool collect_checkout_signals — attempt 1
+  execute_tool collect_checkout_signals — attempt 2, when needed
+  chat model (answer), only if preceding stages succeed
+```
+
+Every stage has an ID, parent reference, synthetic offset/duration, status, and
+selected attributes. Model stages include fixture input/output tokens when
+available. Tool/model retries are capped at two attempts; callers cannot change
+the retry budget or supply arbitrary tools, provider endpoints, or prompts.
+
+The local record uses selected OpenTelemetry-inspired names such as
+`gen_ai.operation.name`, `gen_ai.request.model`, and `gen_ai.usage.input_tokens`.
+OpenTelemetry describes agent, model, and tool operations and treats content as
+sensitive opt-in data. See the
+[GenAI conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/) and
+[attribute registry](https://opentelemetry.io/docs/specs/semconv/registry/attributes/gen-ai/).
+This release stores its own simulation records; it is not an OTLP exporter or a
+claim of conformance to a pinned GenAI schema. Live instrumentation must select
+and validate its convention/exporter versions separately.
+
+## Separate reliability, quality, and cost
+
+| Scenario | Observation |
+| --- | --- |
+| Successful agent run | Connected successful stages and a scored fixture answer |
+| Tool retry succeeds | A failed attempt remains visible, but the run can complete |
+| Tool retry limit exhausted | No final answer; quality is unavailable, not silently passed |
+| Model attempts throttled | Two failed model attempts; unknown usage stays unknown |
+| Evidence retrieval unavailable | Failure appears before any model call |
+| Provider usage missing | Execution/quality can succeed while cost attribution stays incomplete |
+
+A repeated tool failure or model-throttling run creates a corresponding incident
+with a link to its run. The incident families stay separate from checkout
+infrastructure failures and from quality regressions. They cannot use the
+checkout endpoint-correction runbook. Inspect the stage references in the run's
+observations to see the evidence behind the incident.
+
+Cost uses `fictional-demo-v1`, with these deliberately invented USD rates per
+million tokens:
+
+| Fixture | Input | Output |
+| --- | --- | --- |
+| `sim-small` | 1 | 3 |
+| `sim-large` | 2 | 6 |
+
+The estimate is input tokens times the input rate plus output tokens times the
+output rate, divided by one million. All model attempts with known usage are
+included. If any model call lacks usage, the total estimate is unknown; the
+known portion is retained separately. Actual cloud charges in this simulation
+are zero. These figures must not be used as an AWS price quote or live latency
+benchmark.
+
+## Compare model or prompt versions
+
+Select baseline and candidate versions and choose **Evaluate six matched cases**.
+Hold the model constant to isolate the prompt fixture, or hold the prompt
+constant to compare the model fixtures. If both change, the comparison cannot
+isolate which change accounts for a difference.
+
+The dataset covers endpoint mismatch, a healthy bounded sample, missing
+telemetry, dependency timeout, post-correction requests, and an unrelated change
+from another version. Each answer receives three deterministic checks:
+
+1. Does the diagnosis match the case's expected diagnosis?
+2. Does its evidence citation set exactly match the known evidence?
+3. Does it state the required uncertainty?
+
+The score is the fraction of those checks passed. All comparison runs use
+successful operational paths, so provider/tool failures do not silently become
+quality scores. The intentionally regressed prompt fails three cases; the
+reference prompt passes all six. A mean score drop of at least 0.20 creates an
+AI quality incident with links to the evaluation and a failing candidate trace.
+
+The comparison retains case-level baseline/candidate scores and run IDs, fixture
+latency, and fictional cost. Export its JSON report for review. This small,
+controlled rubric is a regression exercise, not a representative production
+accuracy estimate or a judge of arbitrary answers. Representative live datasets,
+human review, and statistical uncertainty remain future work.
+
+## Control capture and retention
+
+Use **Content and retention** to opt into redacted fixture prompt/response
+capture. The backend redacts the fixture's email and credential patterns before
+writing the record, then truncates bounded content. Unsupported capture modes,
+raw capture, and per-request capture overrides are rejected.
+
+Content retention is 1, 24, or 168 hours. Metadata retention is 7 or 30 days.
+Reducing retention applies to current records immediately. Turning capture off
+removes stored captured text; it does not recall previously downloaded copies.
+All content/evidence endpoints require the operator session, and content is not
+included in the run list. The shared-password release has one operator group;
+production role-based access remains open.
+
+Expired content is removed at startup, successful reads/mutations, and hourly
+maintenance. Metadata expiration also removes comparisons whose runs expired.
+An incident can outlive its linked run; an expired link is a data gap, not proof
+that the issue recovered. The store is limited to 100 runs, five comparisons,
+and one MiB. Use a separate `OPS_DATA_DIR` for independent exercises.
+
+Fixture pattern redaction is not general-purpose data-loss prevention. A live
+integration needs provider-specific payload filtering, access control, capture
+review, encryption/backup policy, and validated retention/export behavior before
+accepting real prompts or responses.
+
+## Verify the exercise
+
+```bash
+cd operations
+npm test
+npm run evaluate:ai
+```
+
+The evaluation checks 30 model/prompt/scenario combinations, compares six matched
+cases, and verifies that tool failures, model throttling, and quality regression
+produce separate incidents. It reports synthetic timing, fixture tokens, and the
+fictional price reference. No live model calls are made.
+
+Continue to [incident triage](./proactive-incidents.mdx) to inspect linked AI
+incidents. Response runbooks remain available only for their supported checkout
+failure workflow, as described in [controlled response](./controlled-response.mdx).
+
+## Knowledge check
+
+- Why can a run be operationally successful but fail its quality checks?
+- Why is missing token usage different from a zero-cost model call?
+- What does a recovered retry reveal that the final run status alone would hide?
+- Which comparison design would isolate a prompt change from a model change?

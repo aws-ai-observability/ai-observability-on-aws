@@ -1,0 +1,227 @@
+---
+title: From signals to understanding
+sidebar_label: Observability foundations
+description: Learn the signals, understand OpenTelemetry, and connect evidence in a checkout incident.
+slug: /foundations
+pagination_next: instrumentation-lab
+pagination_prev: null
+---
+
+import Link from '@docusaurus/Link';
+import SignalExplorer from '@site/src/components/SignalExplorer';
+
+<div className="eyebrow">Learn / Foundations</div>
+
+# From signals to understanding
+
+<p className="lesson-intro">A dashboard can tell you that something changed. Observability helps you investigate what changed, where it happened, and what the evidence actually supports.</p>
+
+<div className="lesson-meta"><span>Beginner</span><span>No prerequisites</span><span>Reading + interactive example</span></div>
+
+## What you will learn
+
+By the end of this lesson, you should be able to choose a useful signal for a
+question, explain where OpenTelemetry fits, and distinguish an observation from
+a root-cause hypothesis. You do not need an AWS account or a running application
+for the example.
+
+## Begin with a question
+
+Imagine that customers cannot complete a checkout. Before opening every dashboard,
+ask: **How many requests are affected, when did it start, and what work is failing?**
+
+Monitoring checks selected conditions, such as an error-rate threshold.
+Observability is the ability to investigate a system's behavior through the
+information it produces, including questions you did not anticipate when creating
+the dashboard. They support each other: an alert starts the investigation;
+connected signals help you continue it.
+
+A useful investigation keeps the same service, environment, and time window across
+queries. Comparing production errors with a staging trace is unlikely to explain
+the incident.
+
+## Know what each signal tells you
+
+| Signal | Question it helps answer | Checkout example |
+| --- | --- | --- |
+| Metrics | How much, how often, and how is it changing? | Error rate increases after a release |
+| Logs | What was recorded at a particular moment? | A dependency connection was refused |
+| Traces | What work happened during a request? | The checkout request failed at the inventory call |
+| Profiles | Where is code consuming resources? | A function accounts for excessive CPU time |
+| Events | What changed in or around the system? | A deployment updated an endpoint |
+
+Use these as complementary views. Deployment events can be stored as logs or
+other records; a profile is useful when resource consumption needs code-level
+explanation. This learning model does not imply that every collector or backend
+supports every signal equally. See the [OpenTelemetry signal overview](https://opentelemetry.io/docs/concepts/signals/)
+for its signal definitions and current support status.
+
+### Metrics: scope and trend
+
+A **counter** accumulates occurrences, such as requests; a **gauge** represents a
+current value, such as queue depth; a **histogram** groups observations, such as
+request durations, into a distribution. An error rate needs both failed requests
+and total requests for the same interval and scope.
+
+An aggregate can hide differences. Break down an error rate by service or route
+when useful, while avoiding an unbounded label for each request or user.
+[OpenTelemetry's metrics guide](https://opentelemetry.io/docs/concepts/signals/metrics/)
+explains instruments, aggregation, and cardinality.
+
+### Logs: a specific observation
+
+Structured logs use predictable fields rather than requiring every query to parse
+free-form sentences. This illustrative application log includes correlation fields:
+
+```json
+{
+  "service.name": "checkout",
+  "deployment.version": "1.8",
+  "severity": "ERROR",
+  "message": "inventory connection refused",
+  "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "span_id": "00f067aa0ba902b7"
+}
+```
+
+The field names shown here are an application example; backend representations
+can differ. Adding a trace ID lets you find the associated request when the
+logging and tracing integrations preserve that context. Decide what to retain,
+who may read it, and which sensitive fields to omit.
+[OpenTelemetry's logs guide](https://opentelemetry.io/docs/concepts/signals/logs/)
+describes structured records and correlation.
+
+### Traces: the request's work
+
+A **span** describes an operation with timing and context. Related spans form a
+trace. A checkout server span may contain a client span for the inventory call;
+that service may create its own server span.
+
+Context propagation carries the identity needed to connect this work across
+boundaries. Broken propagation can fragment a request into unrelated traces.
+Sampling reduces retained trace volume, so a missing trace is not proof that a
+request never happened. See the [OpenTelemetry tracing concepts](https://opentelemetry.io/docs/concepts/signals/traces/).
+
+## Choose measurements with purpose
+
+Three common frameworks help you decide what to measure:
+
+| Framework | Focus | Starting questions |
+| --- | --- | --- |
+| RED | Rate, errors, duration | How busy is the service, how often does it fail, and how long does it take? |
+| USE | Utilization, saturation, errors | How busy is a resource, is work waiting, and is the resource failing? |
+| Golden Signals | Latency, traffic, errors, saturation | What is the user experiencing, and where is capacity running short? |
+
+For checkout, start with request traffic, failure rate, and duration. Add resource
+signals when investigating whether capacity explains the symptoms. A fast failure
+can reduce average latency while making the service worse, so inspect successful
+and failed requests separately. Google's [monitoring chapter](https://sre.google/sre-book/monitoring-distributed-systems/)
+explains the Golden Signals and the importance of useful alert signals.
+
+## Where OpenTelemetry fits
+
+OpenTelemetry (OTel) provides instrumentation and telemetry collection/export
+building blocks. Your observability backend stores and queries the resulting
+data. Learning OTel does not require choosing a particular backend first.
+
+<div className="lesson-flow">
+  <div><strong>Instrument</strong><span>Your application records work and carries context.</span></div>
+  <div><strong>Collect & export</strong><span>A pipeline receives, processes, and forwards telemetry.</span></div>
+  <div><strong>Store & investigate</strong><span>A backend makes the data searchable and useful.</span></div>
+</div>
+
+The **API** is the interface instrumentation uses. The **SDK** implements signal
+processing and export behavior for a language. **Automatic instrumentation**
+captures supported library/framework activity; **manual instrumentation** adds
+application-specific operations. The [OTel components guide](https://opentelemetry.io/docs/concepts/components/)
+introduces these building blocks.
+
+The **Collector** is a separate process. A typical pipeline has receivers to
+accept data, processors to transform it, and exporters to send it onward. **OTLP**
+is OpenTelemetry's telemetry transport protocol. SDKs can also export directly;
+a Collector is a deployment choice, not a prerequisite for every setup.
+
+For example, a Collector can batch outgoing records and apply filtering before
+export. Configuring a component is not enough: it must also be enabled in a
+pipeline. Read the [Collector architecture](https://opentelemetry.io/docs/collector/architecture/)
+and [configuration guide](https://opentelemetry.io/docs/collector/configuration/)
+when moving from these concepts to a running pipeline.
+
+## Connect the evidence
+
+In this **illustrative incident**, a checkout release is followed by dependency
+errors. Select each signal below to see what it adds. The example runs entirely
+in this page; it does not query an AWS account.
+
+<SignalExplorer />
+
+An evidence-led investigation might proceed like this:
+
+1. **Establish impact:** compare error counts and total traffic before and after
+   the change. Record the service and time window.
+2. **Find a representative failure:** inspect an error log and its trace ID.
+3. **Follow the request:** find the failed inventory call in the trace.
+4. **Inspect changes:** check the release event and sanitized configuration diff.
+5. **Test the explanation:** confirm that the endpoint is incorrect and that the
+   failure pattern is consistent with that configuration.
+6. **Verify recovery:** after an authorized correction, check new traffic and
+   successful dependency calls. Do not declare recovery from one successful request.
+
+<div className="lesson-callout">
+  <strong>Separate what you saw from what you infer.</strong>
+  <p>“Inventory calls fail after the release” is an observation. “The release caused the incident” is a hypothesis until additional evidence supports it. If the configuration diff is unavailable, say what is missing.</p>
+</div>
+
+This distinction also applies to AIOps. AI can help gather and summarize evidence,
+but a persuasive explanation should still be checked against actual observations.
+Do not treat missing logs or a model's confident language as proof.
+
+## Check your understanding
+
+Try answering before expanding each explanation.
+
+<details>
+<summary>Error count doubles. Does that prove reliability got worse?</summary>
+
+No. Traffic may also have doubled. Compare failed requests to total requests
+for the same interval and scope, and consider whether the kinds of requests changed.
+
+</details>
+
+<details>
+<summary>A trace is missing. Does that mean checkout never called inventory?</summary>
+
+No. Sampling, export failure, a query-window mismatch, or broken propagation can
+hide the trace. Cross-check logs, metrics, and pipeline health.
+
+</details>
+
+<details>
+<summary>A deployment happened one minute before the errors. What should you do next?</summary>
+
+Inspect what changed and look for evidence connecting that change to the failure.
+Use logs and traces to test the hypothesis, and keep alternative explanations open.
+
+</details>
+
+<details>
+<summary>Does OpenTelemetry replace your telemetry storage backend?</summary>
+
+No. It helps generate, collect, process, and export telemetry. You still choose
+where to store and query the data.
+
+</details>
+
+## Continue learning
+
+Choose the next question you want to answer:
+
+- [How do I generate and inspect these signals myself?](./instrumentation-lab.mdx)
+- [How do I investigate and recover from the checkout failure?](./checkout-incident.mdx)
+- [What does this terminology mean?](./glossary.mdx)
+- [How should I collect telemetry on AWS?](/solutions/telemetry-collection-paths/)
+- [How do CloudWatch metrics and dimensions work?](/solutions/cloudwatch-metrics/)
+- [How do I set up application tracing?](/solutions/apm-implementation-guide/)
+- [How can AI help operational investigations?](/solutions/cw-omni-guide/)
+
+<Link className="button button--primary" to="/learn/">Explore the learning tracks</Link>

@@ -1,0 +1,104 @@
+---
+title: From alerts to incidents
+sidebar_label: Proactive incident triage
+description: Group related simulated alerts, prioritize incidents, and follow automatic read-only investigations.
+slug: /proactive-incidents
+pagination_prev: aws-evidence
+pagination_next: null
+---
+
+# From alerts to incidents
+
+An alert reports a signal crossing a policy boundary. An incident groups evidence
+that an operator should investigate together. Grouping is a triage decision; it
+does not establish that every alert has the same root cause.
+
+This workflow uses simulated alerts and AWS responses. It makes no live AWS
+requests, sends no notifications, and does not change real AWS or Docker resources.
+
+## Start the incident workspace
+
+Build the knowledge site and set the operator password as described in the
+[operations workspace](./operations-workspace.mdx). Start the backend:
+
+```bash
+cd operations
+OPS_TELEMETRY_MODE=aws-mock OPS_REASONING_MODE=guided npm start
+```
+
+Open [Incidents](/incidents/), sign in, and choose **Load alert scenario**. The
+scenario emits four alert events from a synthetic service sample:
+
+| Signal | Policy | Result |
+| --- | --- | --- |
+| Checkout errors | More than 5% errors with at least 20 requests | Request-failure incident |
+| Inventory unavailable | Dependency observation reports unavailable | Joins the request-failure incident |
+| Checkout latency | p95 exceeds the larger of 1 second or historical median plus four median absolute deviations | Separate latency incident |
+| Telemetry gap | Incomplete telemetry, or too little traffic for error-rate evaluation | Separate coverage incident |
+
+The latency baseline requires 5–120 historical window values. These demo policy
+values are implementation choices for the reference workload, not general AWS
+recommendations. The current input is a fixture; collecting live samples,
+calibrating thresholds, and measuring alert delivery remain separate work.
+
+## Triage an incident
+
+1. Select the request-failure incident. Priority reasons show observed impact and
+   the reference service's 99% availability objective. This is SLO context, not a
+   measured multi-window burn rate.
+2. Review the alert evidence and its timestamps. Related checkout and inventory
+   failures share a known dependency and fit within a fixed ten-minute window.
+   Latency and missing telemetry stay separate. A series of alerts cannot extend
+   the grouping window indefinitely.
+3. Open the saved investigation. A supported new request-failure incident
+   automatically runs the bounded four-source investigation. Its simulated
+   evidence is anchored to the alert's time, and model calls remain disabled.
+4. Assign an owner, acknowledge the incident, and record feedback. These changes
+   and the investigation link survive a backend restart.
+5. Mark resolved when appropriate. This records an operator decision; service
+   recovery still needs independent verification.
+
+Replaying the scenario ignores the four existing event IDs and does not create
+another investigation. An event ID is immutable: the first accepted delivery
+wins. A later observation or state transition must use a new ID.
+
+The backend accepts only the configured simulated account, Region, environment,
+checkout/inventory services, supported signals, and a bounded timestamp range.
+Caller-supplied URLs, tools, questions, and investigation settings are rejected.
+One investigation runs at a time, with five starts per minute shared with manual
+investigations. Unsupported incidents are marked accordingly; deferred, failed,
+or interrupted investigations can be retried explicitly.
+
+An OK observation clears its matching signal only if it is newer than the
+recorded alarm. Clearing all observed signals reduces priority but does not
+automatically assert recovery or close the incident.
+
+## Evaluate the behavior
+
+```bash
+cd operations
+npm test
+npm run evaluate
+```
+
+The evaluation reports 20 investigation fixture runs, evidence references,
+grouping errors, duplicate handling, healthy detector samples, and observed local
+runtime. Repeated fixtures establish regression behavior, not independent
+accuracy evidence. The report marks the manual baseline as unmeasured unless
+real manual timings are supplied. Simulation timings cannot establish a speedup
+against live manual investigations.
+
+Live telemetry preparation is documented in `operations/deployment/README.md` in
+the repository. It includes a locally validated CloudFormation template, a
+generated and refined read-only permission policy, and an opt-in identity-checked
+probe. Account-specific validation remains open alongside this simulated release.
+
+Continue with [controlled response](./controlled-response.mdx) to propose, approve,
+execute, and verify a simulated endpoint correction and rollback.
+
+## Knowledge check
+
+- Why should a latency alert remain separate from a dependency failure until more
+  evidence connects them?
+- Why does an alert returning to OK not establish that every request recovered?
+- What prevents duplicate alert deliveries from causing repeated investigations?

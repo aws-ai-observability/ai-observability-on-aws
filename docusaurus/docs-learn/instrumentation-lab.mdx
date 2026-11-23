@@ -1,0 +1,261 @@
+---
+title: Instrument a service with OpenTelemetry
+sidebar_label: OpenTelemetry hands-on lab
+description: Run two services, export telemetry through a Collector, and inspect connected traces, logs, and metrics locally.
+slug: /instrumentation-lab
+pagination_prev: foundations
+pagination_next: checkout-incident
+---
+
+import Link from '@docusaurus/Link';
+import LabDownload from '@site/src/components/LabDownload';
+
+import LessonTable from '@site/src/components/LessonTable';
+
+<div className="eyebrow">Learn / Guided lab</div>
+
+# Instrument a service with OpenTelemetry
+
+<p className="lesson-intro">Follow a checkout request through two services. See how instrumentation, context propagation, and a Collector turn application work into evidence you can inspect.</p>
+
+<div className="lesson-meta"><span>Hands-on</span><span>Local containers</span><span>No AWS account required</span></div>
+
+## What you will build
+
+A checkout API calls an inventory service. Both emit spans and structured logs;
+checkout also records request counters and a duration histogram. A Collector
+receives OTLP/HTTP data, sends traces to Jaeger, exposes metrics for Prometheus,
+and prints logs through its debug exporter.
+
+These are real signals produced by your local requests. The lab does not connect
+to AWS or invoke a model. It is the instrumentation foundation for the
+[checkout investigation](./checkout-incident.mdx).
+
+## Prerequisites
+
+- Complete [Observability foundations](./foundations.mdx), or know metrics, logs, and spans.
+- Docker Engine or Docker Desktop with the **Docker Compose plugin**. Check
+  `docker compose version`; the legacy `docker-compose` command is not used here.
+- Approximately 2 GB of available container memory and free localhost ports
+  **18080**, **16686**, and **19090**.
+- Internet access for the initial container images and npm packages.
+- A terminal with `curl`. Node.js 22+ is needed on the host only for the optional
+  automated verification; the application runs inside containers.
+
+The exercise was tested with Compose 5.8.0, application Node.js 22.23.5, Collector
+Contrib 0.165.0, Jaeger 2.23.0, and Prometheus 3.16.0. Exact JavaScript dependencies
+are in the included lockfile. This records local automated validation, not an AWS
+or production deployment certification.
+
+## Get the source
+
+<LabDownload />
+
+Extract the ZIP and open its `checkout-otel` directory. In a repository checkout,
+use `labs/checkout-otel/` instead. Run all commands below from that directory.
+
+The download includes the application, Collector/Prometheus configuration,
+Compose files, a dependency lockfile, and a verification script. You do not need
+to install npm dependencies on the host just to run the containers.
+
+## Understand the path
+
+```text
+Client request
+  └─ checkout:8080
+       └─ inventory:8081      Same trace, connected spans
+
+Both services ── OTLP/HTTP ── Collector:4318
+                               ├─ traces ── Jaeger
+                               ├─ metrics ─ Prometheus exporter ── Prometheus
+                               └─ logs ──── debug output
+```
+
+Only checkout and the two inspection UIs have host listeners, bound to loopback.
+Inventory and Collector endpoints stay inside the Compose network. Do not expose
+this unauthenticated learning stack publicly.
+
+## Start and generate requests
+
+```bash
+docker compose up -d --build --wait --wait-timeout 180
+curl -s http://localhost:18080/healthz
+curl -s -X POST http://localhost:18080/checkout
+```
+
+The first build can take several minutes. Health should report version `1.0`.
+A checkout response should contain `"status":"confirmed"` and a 32-character
+`trace_id`. The same ID is also returned in the `x-trace-id` response header.
+
+Generate more traffic so metric changes are visible:
+
+```bash
+for i in $(seq 1 20); do
+  curl -s -X POST http://localhost:18080/checkout
+  printf '\n'
+  sleep 1
+done
+```
+
+`/healthz` checks process readiness; it deliberately does not call inventory or
+count toward checkout business metrics. A ready process can still have a broken
+dependency, which you will see in the next exercise.
+
+## Inspect a connected trace
+
+Open **http://localhost:16686**. Select service **checkout**, then search for recent
+traces. Allow a few seconds for batching/export. You can also open
+`http://localhost:16686/trace/TRACE_ID`, replacing `TRACE_ID` with the response ID.
+
+A healthy request contains:
+
+1. `POST /checkout`: checkout's server span.
+2. `GET inventory /stock`: its child client span.
+3. `GET /stock`: inventory's server span, parented by the client span.
+
+Inspect service identities, timing, and parent relationships. One trace ID alone
+is not sufficient: the child relationships show how the operations connect.
+Jaeger's [getting-started guide](https://www.jaegertracing.io/docs/2.23/getting-started/)
+explains its all-in-one process and transient trace storage.
+
+## Connect the logs
+
+```bash
+docker compose logs --no-color checkout inventory
+```
+
+Find `checkout.completed` and `inventory.stock.checked` records for the trace ID
+you copied. They share a `trace_id`; their `span_id` values identify different
+operations. Startup `deployment.configured` records have no request span and
+therefore need not have a trace ID.
+
+The app also emits OTLP log records. Inspect what the Collector received:
+
+```bash
+docker compose logs --no-color collector
+```
+
+Look for the same messages and trace IDs. The Collector prints its own debug
+representation, which is different from the application's JSON stdout. This lab
+uses console inspection for logs; it does not deploy a searchable log database.
+
+## Query metrics
+
+Open **http://localhost:19090** and run these expressions in the Prometheus query
+page. Export and scraping can take several seconds.
+
+```promql
+sum(checkout_requests_total{service_name="checkout"})
+```
+
+This is the current counter total across the selected series, not a request rate.
+To inspect errors per request over a time window:
+
+```promql
+sum(rate(checkout_errors_total{service_name="checkout"}[1m]))
+/
+sum(rate(checkout_requests_total{service_name="checkout"}[1m]))
+```
+
+Multiply by 100 to express the ratio as a percentage. Generate sustained traffic
+and allow at least two scrapes; without traffic the ratio may be undefined. The
+[Prometheus function reference](https://prometheus.io/docs/prometheus/latest/querying/functions/#rate)
+explains rate calculation and counter resets.
+
+To inspect the recorded duration distribution, query:
+
+```promql
+checkout_request_duration_seconds_bucket{service_name="checkout"}
+```
+
+The application names its instrument `checkout.request.duration` with unit `s`;
+the exporter translates that into Prometheus names and suffixes. The code uses
+bounded route/status attributes, not request IDs as metric labels.
+
+## Read the instrumentation
+
+Open `src/telemetry.ts` and `src/service.ts` in the downloaded source.
+
+<LessonTable label="Instrumentation responsibilities">
+
+| Part | What it demonstrates |
+| --- | --- |
+| `NodeSDK` initialization | Registers providers before the application creates telemetry |
+| Resource attributes | Attach `service.name`, `service.version`, and environment identity |
+| `tracer.startActiveSpan` | Keeps the current request operation active while its work runs |
+| `propagation.inject` / `extract` | Carries context across the HTTP boundary |
+| Counter and histogram instruments | Count outcomes and record duration in seconds |
+| `recordLog` | Records an observation with the active span's correlation IDs |
+| Shutdown handler | Flushes queued telemetry before exiting |
+
+</LessonTable>
+
+Propagation is explicit so you can inspect the boundary. In many applications,
+HTTP/framework instrumentation handles it automatically; avoid adding duplicate
+client/server spans on top of automatic instrumentation. See
+[JavaScript propagation](https://opentelemetry.io/docs/languages/js/propagation/)
+for both approaches. The example uses the APIs in its pinned dependencies;
+older SDK releases can have different configuration shapes.
+
+In `collector.yaml`, **receivers** accept OTLP, **processors** apply a memory limit
+and batching, and **exporters** route each signal to its destination. Components
+are enabled by the signal pipelines. See the
+[Collector configuration guide](https://opentelemetry.io/docs/collector/configuration/)
+for the component/pipeline relationship.
+
+## Validate the result
+
+You should be able to identify a successful request, its three connected spans,
+matching log records, and an increasing request counter.
+
+For a stronger check, with Node.js 22+ installed on the host:
+
+```bash
+node scripts/verify.mjs
+```
+
+**This check changes the local lab:** it recreates checkout with an incorrect
+endpoint, verifies error evidence, then restores the healthy configuration. It
+checks metrics, cross-service parents, log correlation, and 20 recovery requests.
+It leaves containers running for inspection. You can follow the same sequence
+manually in the [incident walkthrough](./checkout-incident.mdx).
+
+## Troubleshoot
+
+<LessonTable label="Lab troubleshooting">
+
+| Symptom | Check | Fix |
+| --- | --- | --- |
+| `docker compose` is unavailable | `docker compose version` | Install/enable the Compose plugin for your Docker installation |
+| A port is already allocated | Compose startup output | Stop the conflicting local listener, or adjust host port mappings and URLs consistently |
+| Checkout is ready but returns 502 | `deployment.configured` log and inventory health | Restore the base Compose configuration; check inventory and its endpoint |
+| Jaeger shows no service yet | Generate a checkout request; inspect Collector logs | Wait for export, then check receiver/exporter connectivity |
+| Metrics are empty | Prometheus targets and Collector logs | Ensure the `collector:8889` scrape succeeds; generate traffic and wait for scrapes |
+| Trace is fragmented | Compare trace IDs and span parents | Check header injection/extraction and active context; avoid duplicate instrumentation |
+| Verification times out | `docker compose ps` and logs | Fix startup/export problems, then rerun the check |
+
+</LessonTable>
+
+## Cost, retention, and cleanup
+
+No AWS or model calls are made. The stack uses your machine's CPU, memory,
+disk, and network; initial image downloads may be substantial. All traces are
+sampled for this small exercise. Prometheus retains one hour of history;
+Jaeger stores traces in memory; application and Collector logs are rotated.
+These choices favor a short lesson, not long-term production retention.
+
+When you finish:
+
+```bash
+docker compose down --volumes --remove-orphans
+```
+
+This removes the lab's containers, network, and volumes, including its metric
+storage. Jaeger traces disappear when its process stops. Downloaded images and
+build cache remain; do not use a global Docker prune to clean up one lab.
+
+## Continue learning
+
+- [Investigate the checkout dependency failure](./checkout-incident.mdx).
+- [Look up the terminology](./glossary.mdx).
+- [Choose an AWS telemetry collection path](/solutions/telemetry-collection-paths/).

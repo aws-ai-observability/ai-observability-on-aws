@@ -1,0 +1,223 @@
+---
+title: Investigate a checkout dependency failure
+sidebar_label: Checkout incident walkthrough
+description: Correlate metrics, logs, traces, and a configuration change, then verify recovery in a local checkout service.
+slug: /checkout-incident
+pagination_prev: instrumentation-lab
+pagination_next: glossary
+---
+
+import Link from '@docusaurus/Link';
+
+import LessonTable from '@site/src/components/LessonTable';
+
+<div className="eyebrow">Learn / Incident walkthrough</div>
+
+# Investigate a checkout dependency failure
+
+<p className="lesson-intro">Checkout is running, inventory is healthy, but customers cannot complete requests. Use the evidence to find the broken connection and verify the correction.</p>
+
+<div className="lesson-meta"><span>Guided investigation</span><span>Metrics + logs + traces + events</span><span>Local reference application</span></div>
+
+## Before you begin
+
+Start the stack in the [OpenTelemetry lab](./instrumentation-lab.mdx). Run all
+commands here from its `checkout-otel` directory. Keep Jaeger at
+**http://localhost:16686** and Prometheus at **http://localhost:19090** open.
+
+This exercise deliberately changes only your local checkout container. It does
+not affect AWS or run an AI agent. If you only want to read, follow the evidence
+sequence without running the commands; measurements and trace IDs on your own
+machine will vary.
+
+## Establish the healthy baseline
+
+```bash
+curl -s http://localhost:18080/healthz
+for i in $(seq 1 10); do
+  curl -s -X POST http://localhost:18080/checkout
+  printf '\n'
+  sleep 1
+done
+```
+
+Expect version `1.0`, successful checkouts, and traces reaching inventory. Record
+the start time and one healthy trace ID. Treat this as the comparison baseline;
+process readiness alone is not an availability measurement.
+
+## Introduce the configuration change
+
+```bash
+docker compose -f compose.yaml -f compose.fault.yaml up -d --no-deps --wait checkout
+curl -s http://localhost:18080/healthz
+curl -s -w '\nHTTP %{http_code}\n' -X POST http://localhost:18080/checkout
+```
+
+Checkout now reports version `1.1-bad`. Its process remains ready, but a checkout
+request should return **HTTP 502** with a trace ID. Keep that ID for the next steps.
+
+The override changes `INVENTORY_URL` from `http://inventory:8081` to
+`http://inventory:9999`. The closed port produces a failed connection; inventory
+itself is still running. This is a controlled configuration rollout, not an
+application-code release or evidence of a real customer incident.
+
+Continue requests for about a minute to establish a visible metric window:
+
+```bash
+for i in $(seq 1 60); do
+  curl -s -X POST http://localhost:18080/checkout
+  printf '\n'
+  sleep 1
+done
+```
+
+## Establish impact with metrics
+
+In Prometheus, query the affected version explicitly:
+
+```promql
+sum(rate(checkout_errors_total{service_name="checkout",service_version="1.1-bad"}[1m]))
+/
+sum(rate(checkout_requests_total{service_name="checkout",service_version="1.1-bad"}[1m]))
+```
+
+While this version is receiving only failing requests, the ratio should approach
+`1`, meaning 100% of those requests fail. It is not a claim about other services
+or versions. A short window may initially lack enough scrapes.
+
+Checkout restarts reset its counters, and the version attribute creates different
+series. Use `rate` before aggregation and keep labels/time windows aligned;
+comparing raw totals across the restart can mislead you.
+[Prometheus rate semantics](https://prometheus.io/docs/prometheus/latest/querying/functions/#rate)
+explain why resets and sample windows matter.
+
+## Find a representative failed request
+
+```bash
+docker compose logs --since=5m --no-color checkout
+```
+
+Find the `inventory.request.failed` and `checkout.failed` records. Capture:
+
+- The actual timestamps and version.
+- The failed request's `trace_id` and the operation's `span_id`.
+- The configured inventory URL and returned status.
+
+These establish a failed dependency attempt. An error message alone does not yet
+prove that inventory crashed or that a code release introduced a defect.
+
+Open `http://localhost:16686/trace/TRACE_ID` with your failed trace ID. Expect a
+checkout server span and a failed inventory client span. There should be no
+inventory server span for that connection attempt, because it never reached the
+listening service. In an uncontrolled incident, missing spans can also result
+from sampling or export failure; do not generalize from absence alone.
+
+## Test the cause against other evidence
+
+Inspect the startup event and effective configuration:
+
+```bash
+docker compose -f compose.yaml -f compose.fault.yaml config
+docker compose logs --since=5m --no-color checkout
+```
+
+The `deployment.configured` record identifies the version and endpoint at process
+startup. The Compose output shows what the local rollout applied. This event is
+a structured log observation, not a separate event-storage product.
+
+Check inventory from within its container:
+
+```bash
+docker compose exec -T inventory node -e "fetch('http://127.0.0.1:8081/stock').then(async r => console.log(r.status, await r.text()))"
+```
+
+A successful stock response weakens the hypothesis that inventory is down. The
+wrong configured port, failed client span, healthy inventory response, and timing
+of the change support a more specific cause: **checkout points at a non-listening
+inventory endpoint**.
+
+<LessonTable label="Incident hypotheses and evidence">
+
+| Hypothesis | Supporting or conflicting evidence | Conclusion in this exercise |
+| --- | --- | --- |
+| Inventory crashed | Inventory still serves `/stock` on port 8081 | Conflicts with the evidence |
+| Traffic exhausted capacity | Requests fail on a closed port, including isolated requests | Not the supported explanation |
+| Checkout endpoint configuration changed | Versioned startup event shows port 9999; connection fails there | Supported by independent observations |
+
+</LessonTable>
+
+For real systems, also examine partial outages, routing, permissions, and recent
+changes. State what you could not inspect rather than excluding alternatives
+without evidence.
+
+## Restore and verify recovery
+
+Reapply the base configuration without the fault override:
+
+```bash
+docker compose up -d --no-deps --wait checkout
+curl -s http://localhost:18080/healthz
+for i in $(seq 1 20); do
+  curl -s -w '\nHTTP %{http_code}\n' -X POST http://localhost:18080/checkout
+  sleep 1
+done
+```
+
+Expect version `1.0` and HTTP 200 across these requests. Open a **new** trace and
+confirm that inventory's server span is connected again. Check new logs for
+`checkout.completed`, then inspect metrics for the restored version and time
+window. Historical failure series remain visible; do not mistake retained
+history for continuing failures.
+
+Twenty synthetic requests provide a bounded recovery check, not proof of
+production-wide reliability. In a live incident, recovery criteria should cover
+representative traffic, dependencies, and the affected SLO over an appropriate
+observation window.
+
+## Write the incident summary
+
+Use observations you actually collected:
+
+<LessonTable label="Incident summary fields">
+
+| Field | What to record |
+| --- | --- |
+| Impact | Endpoint, environment, observed failure ratio, and affected time window |
+| Timeline | Actual configuration-change, first-failure, correction, and recovery times |
+| Cause | The wrong inventory endpoint, supported by configuration and request evidence |
+| Evidence | Trace IDs, relevant log records, query expressions/windows, and configuration change |
+| Recovery | Corrected configuration, observed requests, and a successful connected trace |
+| Follow-up | Endpoint validation, rollout checks, and user-facing alerts |
+
+</LessonTable>
+
+Avoid filling unknown fields with invented timestamps or confidence scores. This
+same evidence structure will support future AI-assisted investigations; the
+current walkthrough is a manual workflow.
+
+## Improve the system
+
+A process health check stayed green while checkouts failed. Add a representative
+transaction check or an SLI based on successful checkouts. Define an SLO before
+choosing error-budget alerts, and validate configuration changes before rollout.
+Keep readiness, dependency checks, and user-outcome monitoring distinct in purpose.
+
+Useful follow-ups include an endpoint-validation check, a canary rollout, and a
+runbook linking error signals to dependency inspection. An AI explanation should
+cite this evidence and identify gaps; it should not execute a recovery action
+without the controlled-response capability and its authorization checks.
+
+## Cleanup and next steps
+
+```bash
+docker compose down --volumes --remove-orphans
+```
+
+This removes the lab's containers, network, and metric volumes. Images and build
+cache remain. See the [lab cleanup notes](./instrumentation-lab.mdx#cost-retention-and-cleanup)
+for retention details.
+
+- [Review the glossary](./glossary.mdx).
+- [Explore service objectives and frontend monitoring](/solutions/frontend-slo-monitoring/).
+- [Explore actionable alarm design](/solutions/cloudwatch-alarms-alerting/).
+- [Read AWS AIOps guidance](/solutions/cw-omni-guide/).

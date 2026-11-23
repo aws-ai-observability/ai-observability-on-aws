@@ -1,0 +1,197 @@
+---
+title: Use the local investigation workspace
+sidebar_label: Investigation workspace
+description: Connect the read-only operations backend to checkout telemetry, inspect findings and evidence, and save an investigation.
+slug: /operations-workspace
+pagination_prev: checkout-incident
+pagination_next: aws-evidence
+---
+
+import Link from '@docusaurus/Link';
+
+<div className="eyebrow">Learn / Operations</div>
+
+# Use the local investigation workspace
+
+<p className="lesson-intro">Ask a checkout question, gather a bounded set of signals, and inspect the evidence behind every finding. Save the result so you can return to the same observations later.</p>
+
+## What the workspace supports
+
+The current workspace connects to the local checkout reference application,
+Prometheus, and Jaeger. Its backend uses fixed evidence-analysis rules to produce
+observations, qualified hypotheses, and missing-data notes. **By default, no language model or AWS telemetry source is connected.** An optional
+Bedrock reasoning adapter can be enabled explicitly after configuring access. It accepts operational questions about
+checkout; it is not a general-purpose conversational assistant.
+
+The workflow reads telemetry and saves local summaries. It cannot change a
+service's configuration, run shell commands, or execute a remediation. Natural
+language cannot change its destination URLs, service scope, query templates,
+or retrieval limits.
+
+## Prepare the local services
+
+Use a repository checkout containing `operations/` and the lab. The workspace
+backend is separate from the downloadable lab source.
+
+Prerequisites: Node.js 22+, npm, Python 3 for site packaging, and the Docker
+Compose plugin used in the [instrumentation lab](./instrumentation-lab.mdx).
+Run the backend, containers, and browser on the same machine.
+
+Build the website from the repository root:
+
+```bash
+cd docusaurus
+npm ci
+npm run build
+```
+
+In another terminal, start the lab:
+
+```bash
+cd labs/checkout-otel
+docker compose up -d --build --wait --wait-timeout 180
+```
+
+Rebuild the lab when updating from an older version: the workspace needs its
+bounded `/telemetry/logs` evidence endpoint. That endpoint retains the latest
+200 log records and latest configuration event in process memory, and resets
+when the service restarts. Its access is local to this reference setup.
+
+## Start and sign in
+
+In a terminal opened at the repository root:
+
+```bash
+cd operations
+npm ci
+read -rsp "Local operator password (12–256 characters): " OPS_OPERATOR_PASSWORD
+printf '\n'
+export OPS_OPERATOR_PASSWORD
+npm start
+```
+
+These commands use Bash. Choose your own password; do not commit it to source.
+Open **http://127.0.0.1:4300/observability-best-practices/investigate/** and sign in.
+The backend requires the password at startup and stores only a salted hash in
+memory. Restarting the backend invalidates sessions.
+
+The normal documentation development server does not serve operations APIs.
+If you open Investigate on that server, the page provides setup instructions
+instead of displaying invented telemetry. Use the operations URL above for the
+connected workflow.
+
+## Run an investigation
+
+1. Generate checkout requests using the lab, or follow the
+   [configuration-failure walkthrough](./checkout-incident.mdx).
+2. Select **Checkout** and a look-back window of 15, 30, 60, or 120 minutes.
+3. Ask a question such as **“Why are checkout requests failing?”**
+4. Select **Run investigation** and wait for evidence collection.
+5. Read **Findings**, **Evidence**, and **Timeline**.
+
+The six retrieval calls inspect process readiness, error-ratio metrics, request
+rate, request traces, log/configuration records, and curated guidance. Empty or
+unavailable sources are reported as gaps; they do not become evidence that the
+service is healthy.
+
+For latency questions, the workspace exposes individual trace durations but
+explicitly identifies the missing latency baseline. It cannot establish a latency
+regression from those durations alone.
+
+## Interpret the result
+
+**Observations** summarize retrieved data. **Hypotheses** require further
+validation. Select an evidence reference to inspect the source, query, retrieval
+time, and sanitized data snapshot.
+
+A configuration-related hypothesis requires failing traces from the same version
+as the configuration record. Historical failures are not automatically attributed
+to the current deployment. The outcome describes the selected window, not a
+continuous live health assessment.
+
+The local evidence buffer is not a long-term log store. A restart can remove
+older request/configuration records even when Prometheus and Jaeger still retain
+history. The timeline shows at most 30 relevant records inside the selected
+window, and the trace query retrieves at most 10 traces. Neither is an exhaustive
+incident history. The UI displays dates using your browser's timezone.
+
+## Save and revisit
+
+Select **Save summary** to persist the findings and retrieved evidence. Open the
+result from **Saved investigations** to view the same snapshot later, including
+after a backend restart and a new sign-in. Select **Export JSON** for a local file.
+Rerun the question to collect fresh evidence; opening a saved result does not
+query the services again.
+
+The backend keeps up to 50 saved records in `operations/.data/`, excluded from
+Git. Saved results expire after 30 days; cleanup runs at startup, hourly, and
+when records are accessed. Unsaved results are limited to the most recent 20
+in memory and disappear on restart. Keep exported files private if they contain
+information you do not want to share.
+
+## Limits and access
+
+- A password-protected, single-operator local workspace with one-hour sessions.
+- Backend listens on `127.0.0.1`; do not expose it as an internet-facing service.
+- Same-origin mutation checks, HttpOnly/SameSite cookies, and sign-in throttling.
+- One active investigation and at most five starts per minute.
+- Six current retrieval calls, a hard eight-call limit, eight-second source
+  timeouts, and a 20-second overall collection timeout, plus a separate 20-second deadline
+  if optional model reasoning is enabled.
+- At most 1 MiB per source response and 8 KiB per question request.
+- Fixed local service destinations and a maximum two-hour query window.
+
+This local password flow does not replace production OIDC, TLS, user isolation,
+or account-scoped AWS authorization. Those integrations remain separate work.
+In the default guided mode, no model invocation or cloud usage charges are
+incurred; the workflow uses local compute and storage. Enabling Bedrock invokes
+your configured model and can incur charges.
+
+## Optional Bedrock reasoning
+
+The backend includes an optional [Bedrock Converse](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html)
+adapter. It is **disabled by default** and has not been validated against a live
+AWS account in this release. Tests exercise its output validation and failure
+behavior using mocks, without invoking AWS.
+
+To enable it, configure `OPS_REASONING_MODE=bedrock`, `OPS_BEDROCK_MODEL_ID`, and
+optionally `OPS_BEDROCK_REGION` (default `us-east-1`) on the backend. Use a
+Converse-compatible foundation model or inference profile available to your
+account, with credentials supplied through the AWS SDK's standard credential
+chain. Keep credentials out of the website and repository. Verify model access,
+permissions, regional support, and pricing before enabling it.
+
+Each investigation can make one model request, with a 24,000-character input
+budget, 1,024 output tokens, a 20-second model deadline, and no automatic retries.
+The model receives the question and bounded, sanitized evidence excerpts; it
+cannot execute tools. It is skipped when no request evidence is available.
+These limits do not constitute a guaranteed dollar spending cap.
+
+Model hypotheses must pass schema and evidence-ID checks before appearing in the
+result. Citation validation does not prove an interpretation correct: model
+hypotheses stay marked as unverified. Failed, truncated, or invalid responses
+fall back to the guided findings with an explicit missing-analysis note.
+
+Optional `OPS_BEDROCK_GUARDRAIL_ID` and `OPS_BEDROCK_GUARDRAIL_VERSION` must be
+configured together, with a pinned numeric version. Guardrail tracing is disabled.
+AWS telemetry integration remains separate from model reasoning over the local
+lab evidence.
+
+## Troubleshoot and stop
+
+If the backend is disconnected, use **Retry connection** after starting it.
+If evidence is missing, check `docker compose ps`, generate traffic, wait for
+export/scraping, and inspect Collector logs. Rebuild an older lab if the log
+endpoint is unavailable. If a session expires, sign in again.
+
+Stop the backend with Ctrl+C. Stop the lab from its directory:
+
+```bash
+docker compose down --volumes --remove-orphans
+```
+
+This removes lab containers and metric volumes, not saved investigation files.
+The workspace's [incident guide](./checkout-incident.mdx) describes how to
+validate a correction separately; the investigation backend does not execute it.
+
+<Link className="button button--primary" to="/investigate/">Open Investigate</Link>
