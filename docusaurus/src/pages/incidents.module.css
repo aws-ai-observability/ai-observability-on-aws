@@ -1,0 +1,39 @@
+.workspace {max-width: 1320px; margin: 0 auto; padding: 3rem 1.5rem 5rem;}
+.header {display: flex; align-items: center; justify-content: space-between; gap: 2rem; margin-bottom: 2rem;}
+.header h1 {font-size: clamp(2rem, 4vw, 3.3rem); max-width: 800px; letter-spacing: -.04em;}
+.scope, .notice {padding: 1rem; background: var(--site-tint); border-left: 3px solid var(--ifm-color-primary); border-radius: 6px;}
+.error {padding: 1rem; border: 1px solid #c55a54; border-radius: 6px;}
+.toolbar {display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin: 1.5rem 0;}
+.toolbar > div {margin-right: auto; display: grid;}
+.layout {display: grid; grid-template-columns: minmax(260px, .8fr) minmax(0, 1.3fr); gap: 1.5rem; align-items: start;}
+.panel {padding: 1.5rem; border: 1px solid var(--site-border); border-radius: 12px; background: var(--ifm-background-surface-color); min-width: 0;}
+.panel h3 {margin-top: 1.75rem; font-size: 1.15rem;}
+.workspace button, .workspace input, .workspace select {font: inherit; border: 1px solid var(--site-border); border-radius: 7px; padding: .6rem .85rem; color: var(--ifm-font-color-base); background: var(--ifm-background-surface-color);}
+.workspace button {cursor: pointer; font-weight: 600;}
+.workspace button:disabled {opacity: .55; cursor: wait;}
+.workspace :is(button, input, select):focus-visible {outline: 3px solid var(--ifm-color-primary); outline-offset: 3px;}
+.workspace label {display: block; margin: .7rem 0 .3rem; font-weight: 600;}
+.workspace form {display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: 1rem 0;}
+.workspace form label {flex-basis: 100%;}
+.workspace input {max-width: 100%; min-width: 0;}
+.list {list-style: none; padding: 0; margin: 0; display: grid; gap: .8rem;}
+.list button {width: 100%; text-align: left; display: grid; gap: .5rem; padding: 1rem;}
+.list button:not(:global(.button)) {border-color: var(--site-border);}
+.list button[aria-pressed='true'], .list button[aria-pressed='true']:hover {border-color: var(--console-accent); box-shadow: inset 3px 0 var(--ifm-color-primary);}
+.list span, .list small, .timeline span {overflow-wrap: anywhere;}
+.priority {font-size: .85rem; color: var(--ifm-color-primary);}
+.actions {display: flex; gap: .7rem; flex-wrap: wrap; margin-top: 1.5rem;}
+.caption {font-size: .85rem; color: var(--site-muted); margin-top: .5rem;}
+.timeline {padding-left: 1.2rem;}
+.timeline li {padding: .5rem 0;}
+.timeline :is(time, strong, span) {display: block;}
+.timeline time {font-size: .85rem; color: var(--site-muted);}
+@media (max-width: 850px) {.layout {grid-template-columns: 1fr;} .header {align-items: start; flex-direction: column;} .workspace {padding: 2rem 1rem;} .panel {padding: 1rem;}}
+
+/* Shared control styling — matches the Solutions catalog (green-outlined controls, glow focus). */
+.workspace button:not(:global(.button)) {border-color: color-mix(in srgb, var(--console-accent) 55%, var(--site-border)); border-radius: 8px; transition: background .15s, border-color .15s, box-shadow .15s;}
+.workspace button:not(:global(.button)):hover:not(:disabled) {border-color: var(--console-accent); background: var(--site-tint); box-shadow: 0 2px 6px #0b14171a;}
+.workspace :is(input, select, textarea) {border-color: var(--site-border); border-radius: 8px; transition: border-color .15s, box-shadow .15s;}
+.workspace :is(input, select, textarea):focus {outline: none; border-color: var(--console-accent); box-shadow: 0 0 0 3px var(--console-glow);}
+.workspace :global(.button--primary) {border-radius: 8px; box-shadow: 0 0 20px -8px var(--console-glow);}
+@media (prefers-reduced-motion: reduce) {.workspace button, .workspace :is(input, select, textarea) {transition: none;}}

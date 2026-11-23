@@ -1,0 +1,42 @@
+.workspace {max-width: 1400px; margin: 0 auto; padding: 3rem 1.5rem 5rem;}
+.header {display:flex; align-items:center; justify-content:space-between; gap:2rem; margin-bottom:2rem;}
+.header h1 {font-size:clamp(2rem,4vw,3.3rem); max-width:850px; letter-spacing:-.04em;}
+.header > div:last-child {display:flex; flex-wrap:wrap; align-items:center; gap:1rem;}
+.scope,.notice {padding:1rem; border-left:3px solid var(--ifm-color-primary); background:var(--site-tint); border-radius:6px;}
+.error {padding:1rem; border:1px solid #c55a54; border-radius:6px;}
+.metrics {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1rem; margin:1.5rem 0;}
+.metrics > div {display:grid; gap:.5rem; padding:1rem; border:1px solid var(--site-border); border-radius:10px;}
+.metrics strong {font-size:1.8rem; color:var(--ifm-color-primary);}
+.columns {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1.25rem; align-items:start;}
+.panel {min-width:0; border:1px solid var(--site-border); border-radius:12px; padding:1.5rem; margin-bottom:1.5rem; background:var(--ifm-background-surface-color);}
+.workspace :is(button,input,select) {font:inherit; padding:.6rem .8rem; border:1px solid var(--site-border); border-radius:6px; color:var(--ifm-font-color-base); background:var(--ifm-background-surface-color); max-width:100%;}
+.workspace button {cursor:pointer; font-weight:600; margin:.5rem 0;}
+.workspace button:disabled {opacity:.55; cursor:wait;}
+.workspace :is(button,input,select,summary):focus-visible {outline:3px solid var(--ifm-color-primary); outline-offset:3px;}
+.workspace label {display:block; font-weight:600; margin:.8rem 0 .3rem;}
+.workspace select {width:100%;}
+.workspace fieldset {padding:.75rem; border:1px solid var(--site-border); margin:.8rem 0; min-width:0;}
+.workspace legend {font-weight:600; font-size:1rem;}
+.caption {font-size:.85rem; color:var(--site-muted);}
+.table {overflow-x:auto; margin:1rem 0;}
+.table table {display:table; width:100%; margin:0;}
+.table th,.table td {vertical-align:top; font-size:.9rem;}
+.trace {padding-left:1.2rem;}
+.trace li {padding:.8rem; margin:.5rem 0; border:1px solid var(--site-border); border-radius:7px;}
+.trace li.failed {border-left:4px solid #c55a54;}
+.trace summary {cursor:pointer; font-weight:600;}
+.track {height:8px; background:var(--site-tint); margin-top:.7rem; border-radius:3px;}
+.track span {display:block; height:100%; min-width:2px; background:var(--ifm-color-primary); border-radius:3px;}
+.failed .track span {background:#c55a54;}
+.workspace pre {max-height:400px; overflow:auto; font-size:.85rem;}
+.workspace :is(p,small,code) {overflow-wrap:anywhere;}
+@media(max-width:1050px) {.columns {grid-template-columns:1fr 1fr;} .columns > :last-child {grid-column:1/-1;} .metrics {grid-template-columns:1fr 1fr;}}
+@media(max-width:700px) {.columns,.metrics {grid-template-columns:1fr;} .header {flex-direction:column; align-items:start;} .workspace {padding:2rem 1rem;} .panel {padding:1rem;}}
+
+/* Shared control styling — matches the Solutions catalog (green-outlined controls, glow focus). */
+.workspace button:not(:global(.button)) {border-color: color-mix(in srgb, var(--console-accent) 55%, var(--site-border)); border-radius: 8px; transition: background .15s, border-color .15s, box-shadow .15s;}
+.workspace button:not(:global(.button)):hover:not(:disabled) {border-color: var(--console-accent); background: var(--site-tint); box-shadow: 0 2px 6px #0b14171a;}
+.workspace :is(input, select, textarea) {border-color: var(--site-border); border-radius: 8px; transition: border-color .15s, box-shadow .15s;}
+.workspace :is(input, select, textarea):focus {outline: none; border-color: var(--console-accent); box-shadow: 0 0 0 3px var(--console-glow);}
+.workspace :global(.button--primary) {border-radius: 8px; box-shadow: 0 0 20px -8px var(--console-glow);}
+@media (prefers-reduced-motion: reduce) {.workspace button, .workspace :is(input, select, textarea) {transition: none;}}
