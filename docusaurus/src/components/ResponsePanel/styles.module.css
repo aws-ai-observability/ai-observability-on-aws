@@ -1,0 +1,13 @@
+.panel {margin-top: 2rem; padding-top: 1rem; border-top: 2px solid var(--ifm-color-emphasis-300);}
+.proposal {margin: 1rem 0; padding: 1rem; border: 1px solid var(--ifm-color-emphasis-300); border-radius: 8px;}
+.proposal dt {font-weight: 700; margin-top: .8rem;}
+.proposal dd {margin: .25rem 0 1rem; overflow-wrap: anywhere;}
+.proposal button {margin: .5rem .5rem .5rem 0;}
+.approval {padding: 1rem 0;}
+.approval label {display: flex; gap: .7rem; align-items: start; font-weight: 500;}
+.approval input {flex: 0 0 auto; margin-top: .3rem;}
+.error {padding: .8rem; border: 1px solid #c55a54; border-radius: 5px;}
+.note, .digest {font-size: .85rem; color: var(--ifm-color-emphasis-700); overflow-wrap: anywhere;}
+.panel details {margin-top: 1rem;}
+.panel summary {cursor: pointer; font-weight: 600;}
+.panel pre {max-height: 400px; overflow: auto; font-size: .8rem;}
