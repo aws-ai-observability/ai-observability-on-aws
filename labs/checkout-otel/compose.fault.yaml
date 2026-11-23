@@ -1,0 +1,5 @@
+services:
+  checkout:
+    environment:
+      APP_VERSION: "1.1-bad"
+      INVENTORY_URL: http://inventory:9999
