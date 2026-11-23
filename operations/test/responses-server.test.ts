@@ -1,0 +1,63 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {randomBytes} from 'node:crypto';
+import {mkdtemp, rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {once} from 'node:events';
+
+test('controlled-response API enforces approval and scope, verifies correction/rollback, and persists audit reports', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'aiops-phase4-api-'));
+  const password = randomBytes(24).toString('base64url');const origin = 'http://127.0.0.1:4395';
+  let server: ReturnType<typeof spawn> | undefined;let cookie = '';
+  const start = async (mode = 'aws-mock') => {
+    server = spawn(process.execPath, ['--import', 'tsx', 'src/server.ts'], {cwd: new URL('..', import.meta.url), env: {...process.env, OPS_OPERATOR_PASSWORD: password, OPS_PORT: '4395', OPS_DATA_DIR: mode === 'local-lab' ? join(directory, 'local-only') : directory, OPS_REASONING_MODE: 'guided', OPS_TELEMETRY_MODE: mode, OPS_AWS_MOCK_SCENARIO: 'failure', OPS_RESPONSE_SCENARIO: 'recovered'}, stdio: ['ignore','pipe','pipe']});
+    await Promise.race([once(server.stdout!, 'data'), new Promise((_, reject) => setTimeout(() => reject(new Error('Startup timed out')), 10000).unref())]);
+  };
+  const stop = async () => {if (server) {const exit = once(server, 'exit');server.kill('SIGTERM');await exit;server = undefined;}};
+  const request = (path: string, data?: unknown, session = cookie, requestOrigin = origin) => fetch(`${origin}/api/ops${path}`, {method: data === undefined ? 'GET' : 'POST', headers: {'content-type': 'application/json', origin: requestOrigin, cookie: session}, body: data === undefined ? undefined : JSON.stringify(data)});
+  const login = async () => {const response = await request('/login', {password});assert.equal(response.status, 200);cookie = response.headers.get('set-cookie')!.split(';')[0];};
+  try {
+    await start();assert.equal((await request('/responses/00000000-0000-0000-0000-000000000000')).status, 401);await login();
+    const setup = await (await request('/incidents/simulate', {scenario: 'checkout-failure'})).json();
+    const failure = setup.items.find((item: {family: string}) => item.family === 'request-failure');
+    const latency = setup.items.find((item: {family: string}) => item.family === 'latency');
+    const path = `/incidents/${failure.id}/responses`;
+    assert.equal((await request(`/incidents/${latency.id}/responses`, {runbook: 'correct-inventory-endpoint'})).status, 409);
+    assert.equal((await request(path, {runbook: 'shell'})).status, 400);
+    assert.equal((await request(path, {runbook: 'correct-inventory-endpoint', target: 'live-aws'})).status, 400);
+    assert.equal((await request(path, {runbook: 'correct-inventory-endpoint'}, cookie, 'https://foreign.example')).status, 403);
+    const proposal = await (await request(path, {runbook: 'correct-inventory-endpoint'})).json();const action = proposal.item;
+    assert.equal(action.scope.account, 'ACCOUNT_ID_PENDING');assert.equal(action.after.inventoryUrl, 'http://inventory:8081');
+    assert.equal((await request(`/responses/${action.id}/execute`, {})).status, 403);
+    assert.equal((await request(`/responses/${action.id}/approve`, {approve: false, digest: action.digest})).status, 400);
+    assert.equal((await request(`/responses/${action.id}/approve`, {approve: true, digest: 'wrong'})).status, 403);
+    assert.equal((await request(`/responses/${action.id}/approve`, {approve: true, digest: action.digest, actor: 'admin'})).status, 400);
+    assert.equal((await request(`/responses/${action.id}/approve`, {approve: true, digest: action.digest})).status, 200);
+    const second = await request('/login', {password});const otherCookie = second.headers.get('set-cookie')!.split(';')[0];
+    assert.equal((await request(`/responses/${action.id}/execute`, {}, otherCookie)).status, 403);
+    await stop();cookie = '';await start();await login();
+    assert.equal((await request(`/responses/${action.id}/execute`, {})).status, 403);
+    assert.equal((await (await request(`/responses/${action.id}`)).json()).item.status, 'proposed');
+    assert.equal((await request(`/responses/${action.id}/approve`, {approve: true, digest: action.digest})).status, 200);
+    assert.equal((await request(`/responses/${action.id}/execute`, {inventoryUrl: 'http://arbitrary'})).status, 400);
+    const executedResponse = await request(`/responses/${action.id}/execute`, {});assert.equal(executedResponse.status, 200);
+    const executed = (await executedResponse.json()).item;assert.equal(executed.execution.verification.outcome, 'recovered');
+    const replayed = await (await request(`/responses/${action.id}/execute`, {})).json();assert.equal(replayed.item.execution.id, executed.execution.id);
+    const state = await (await request(path)).json();assert.equal(state.workload.revision, 2);
+    const query = {question: 'Is checkout showing errors?', service: 'checkout', environment: 'aws-mock', minutes: 15};
+    const healthy = await (await request('/investigations', query)).json();assert.equal(healthy.outcome, 'no-failures-observed');
+    assert.match(JSON.stringify(healthy.evidence), /simulated-response-2/);
+    const report = await (await request(`/responses/${action.id}/report`)).json();assert.equal(report.simulation, true);assert.ok(report.action.approval);assert.doesNotMatch(JSON.stringify(report), /sessionHash|ops_session/);
+    const rollback = (await (await request(`/responses/${action.id}/rollback`, {})).json()).item;
+    assert.equal((await request(`/responses/${rollback.id}/execute`, {})).status, 403);
+    assert.equal((await request(`/responses/${rollback.id}/approve`, {approve: true, digest: rollback.digest})).status, 200);
+    const restored = await (await request(`/responses/${rollback.id}/execute`, {})).json();assert.equal(restored.item.execution.verification.outcome, 'rolled-back');
+    const failedAgain = await (await request('/investigations', query)).json();assert.equal(failedAgain.outcome, 'failures-observed');
+    await stop();cookie = '';await start();await login();
+    const persisted = await (await request(`/responses/${action.id}/report`)).json();assert.deepEqual(persisted.action.execution, report.action.execution);
+    assert.equal((await (await request(path)).json()).workload.revision, 3);
+    await stop();cookie = '';await start('local-lab');await login();assert.equal((await request(path)).status, 409);
+  } finally {await stop();await rm(directory, {recursive: true, force: true});}
+});
