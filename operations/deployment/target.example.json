@@ -1,0 +1,6 @@
+{
+  "account": "ACCOUNT_ID_PENDING",
+  "region": "us-east-1",
+  "roleArn": "ROLE_ARN_PENDING",
+  "traceBackend": "xray-indexed"
+}

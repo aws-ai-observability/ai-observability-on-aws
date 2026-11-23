@@ -1,0 +1,168 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Development telemetry log groups and a generated read-only policy for an existing role; no workload, model, public API, or automatic remediation.",
+  "Metadata": {
+    "AWSToolsMetrics": {
+      "AWSAgentToolkit": "aws-cloudformation@3"
+    }
+  },
+  "Parameters": {
+    "ExistingReadOnlyRoleName": {
+      "Type": "String",
+      "AllowedPattern": "[a-zA-Z0-9+=,.@_-]{1,64}",
+      "Description": "Existing IAM role name in this development account; trust is managed separately."
+    }
+  },
+  "Resources": {
+    "RequestLogs": {
+      "Type": "AWS::Logs::LogGroup",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Fixed telemetry contract consumed by bounded readers; retain evidence independently of stack lifetime.",
+          "must": [
+            "Retain logs on removal/replacement.",
+            "Log group names must match the application/CI publisher contract."
+          ]
+        }
+      },
+      "Properties": {
+        "LogGroupName": "/aiops/development/checkout",
+        "RetentionInDays": 30
+      }
+    },
+    "ChangeLogs": {
+      "Type": "AWS::Logs::LogGroup",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Fixed telemetry contract consumed by bounded readers; retain evidence independently of stack lifetime.",
+          "must": [
+            "Retain logs on removal/replacement.",
+            "Log group names must match the application/CI publisher contract."
+          ]
+        }
+      },
+      "Properties": {
+        "LogGroupName": "/aiops/development/changes",
+        "RetentionInDays": 30
+      }
+    },
+    "ReadOnlyPolicy": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Autopilot baseline narrowed to two log groups, read-only actions, and deployment Region; attach to an existing isolated development role.",
+          "must": [
+            "Never grant logs:Unmask or telemetry write/remediation actions.",
+            "Metric and trace APIs require account-level read scope; application queries remain fixed.",
+            "Existing role trust must be reviewed before deployment."
+          ]
+        }
+      },
+      "Properties": {
+        "Description": "Read-only telemetry probe permissions for isolated development validation.",
+        "Roles": [
+          {
+            "Ref": "ExistingReadOnlyRoleName"
+          }
+        ],
+        "PolicyDocument": {
+          "Id": "IamPolicyAutopilot",
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": [
+                "cloudwatch:GetMetricData"
+              ],
+              "Resource": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:RequestedRegion": {
+                    "Ref": "AWS::Region"
+                  }
+                }
+              }
+            },
+            {
+              "Effect": "Allow",
+              "Action": [
+                "logs:FilterLogEvents"
+              ],
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "RequestLogs",
+                    "Arn"
+                  ]
+                },
+                {
+                  "Fn::GetAtt": [
+                    "ChangeLogs",
+                    "Arn"
+                  ]
+                }
+              ],
+              "Condition": {
+                "StringEquals": {
+                  "aws:RequestedRegion": {
+                    "Ref": "AWS::Region"
+                  }
+                }
+              }
+            },
+            {
+              "Effect": "Allow",
+              "Action": [
+                "sts:GetCallerIdentity"
+              ],
+              "Resource": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:RequestedRegion": {
+                    "Ref": "AWS::Region"
+                  }
+                }
+              }
+            },
+            {
+              "Effect": "Allow",
+              "Action": [
+                "xray:BatchGetTraces",
+                "xray:GetTraceSummaries"
+              ],
+              "Resource": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:RequestedRegion": {
+                    "Ref": "AWS::Region"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "Account": {
+      "Value": {
+        "Ref": "AWS::AccountId"
+      }
+    },
+    "Region": {
+      "Value": {
+        "Ref": "AWS::Region"
+      }
+    },
+    "ReadOnlyPolicyArn": {
+      "Value": {
+        "Ref": "ReadOnlyPolicy"
+      }
+    }
+  }
+}
