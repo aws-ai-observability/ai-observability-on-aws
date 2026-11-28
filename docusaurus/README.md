@@ -47,7 +47,7 @@ This command generates static content into the `build` directory and can be serv
 ### Deployment
 
 GitHub Actions builds and deploys `main` automatically to
-https://pramodbn27.github.io/ai-observability-on-aws/ using
+https://aws-ai-observability.github.io/ai-observability-on-aws/ using
 `.github/workflows/docs-ci.yaml`. GitHub Pages uses the **GitHub Actions** source.
 You can also run **Deploy GitHub Pages** manually from the Actions tab.
 

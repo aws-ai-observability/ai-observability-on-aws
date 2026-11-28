@@ -13,7 +13,7 @@ const config = {
   favicon: 'img/aiops-mark.svg',
 
   // Set the production url of your site here
-  url: 'https://pramodbn27.github.io',
+  url: 'https://aws-ai-observability.github.io',
   // Set the /<baseUrl>/ pathname under which your site is served
   // For GitHub pages deployment, it is often '/<projectName>/'
   // Keep the local operations server's path; Pages sets its repository path.
@@ -21,7 +21,7 @@ const config = {
 
   // GitHub pages deployment config.
   // If you aren't using GitHub pages, you don't need these.
-  organizationName: 'pramodbn27',
+  organizationName: 'aws-ai-observability',
   projectName: 'ai-observability-on-aws',
 
   trailingSlash: true,
@@ -141,7 +141,7 @@ const config = {
             label: 'Events',
           },
           {
-            href: 'https://github.com/pramodbn27/ai-observability-on-aws',
+            href: 'https://github.com/aws-ai-observability/ai-observability-on-aws',
             label: 'GitHub',
             position: 'right',
           },
@@ -176,7 +176,7 @@ const config = {
           {title: 'Keep exploring', items: [
             {label: 'OpenTelemetry', href: 'https://opentelemetry.io/docs/'},
             {label: 'AWS Observability Best Practices', href: 'https://aws-observability.github.io/observability-best-practices/'},
-            {label: 'Contribute on GitHub', href: 'https://github.com/pramodbn27/ai-observability-on-aws'},
+            {label: 'Contribute on GitHub', href: 'https://github.com/aws-ai-observability/ai-observability-on-aws'},
           ]},
         ],
         copyright: 'AWS AI Observability · Based on the open-source <a href="https://aws-observability.github.io/observability-best-practices/" target="_blank" rel="noopener noreferrer">AWS Observability Best Practices</a> guide (<a href="https://github.com/aws-observability/observability-best-practices/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT-0 license</a>).',
