@@ -145,6 +145,7 @@ const config = {
           ]},
           {to: '/investigate/', label: 'Investigate', position: 'left'},
           {to: '/incidents/', label: 'Incidents', position: 'left'},
+          {type: 'custom-siteViews', position: 'right'},
           {
             href: 'https://awsworkshop.io/cloudops?trk=d12ac22e-c3d0-4081-9e94-e2f911079e70&sc_channel=el',
             position: 'right',
