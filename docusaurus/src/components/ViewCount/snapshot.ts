@@ -1,8 +1,25 @@
-/** The hourly page-view snapshot (scripts/page-views.py), fetched once per page and shared. */
+/**
+ * Page-view counts, in two layers (scripts/page-views.py has the counting side):
+ *
+ * 1. The hourly snapshot, /data/page-views.json: same origin, loads at once, used for first paint.
+ * 2. Live counts per page from Shields, which reads the hits.sh API server-side (that API sends
+ *    no CORS header) and caches each answer for 2 minutes (its minimum). Shields never requests the counting
+ *    pixel, so reading a count can never add a view.
+ *
+ * Every request is made once per page load and shared by all components. A live value only ever
+ * raises a count: a stale cache never makes a number go backwards.
+ */
 
 export type Snapshot = {updatedAt: string; views: Record<string, number | null>};
 
+const HOST = 'aws-ai-observability.github.io';
+const LIVE_CACHE_SECONDS = '120'; // Shields' minimum for dynamic badges
+const LIVE_CONCURRENCY = 6;
+
 let pending: Promise<Snapshot | null> | null = null;
+const live = new Map<string, Promise<number | null>>();
+let queue: Array<() => void> = [];
+let running = 0;
 
 export function loadSnapshot(url: string): Promise<Snapshot | null> {
   if (!pending) {
@@ -15,4 +32,61 @@ export function loadSnapshot(url: string): Promise<Snapshot | null> {
 
 export function validCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function schedule<T>(task: () => Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const run = () => {
+      running += 1;
+      task()
+        .then(resolve, reject)
+        .finally(() => {
+          running -= 1;
+          queue.shift()?.();
+        });
+    };
+    if (running < LIVE_CONCURRENCY) run();
+    else queue.push(run);
+  });
+}
+
+async function fetchLive(path: string): Promise<number | null> {
+  const url = new URL('https://img.shields.io/badge/dynamic/json');
+  url.search = new URLSearchParams({
+    url: `https://hits.sh/api/urns/${HOST}${path.replace(/\/$/, '')}`,
+    query: '$.total',
+    label: 'views',
+    cacheSeconds: LIVE_CACHE_SECONDS,
+  }).toString();
+  try {
+    const response = await fetch(url, {
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) return null;
+    const svg = new DOMParser().parseFromString(await response.text(), 'image/svg+xml');
+    const match = svg.documentElement.getAttribute('aria-label')?.match(/^views: (\d+)$/);
+    const count = match ? Number(match[1]) : NaN;
+    return validCount(count) ? count : null; // "resource not found": no views recorded yet
+  } catch {
+    return null;
+  }
+}
+
+/** The live count of one page, or null when it cannot be read. */
+export function liveCount(path: string): Promise<number | null> {
+  let p = live.get(path);
+  if (!p) {
+    p = schedule(() => fetchLive(path));
+    live.set(path, p);
+  }
+  return p;
+}
+
+/** The larger of the snapshot and live values: live data only raises a count. */
+export function best(snapshotValue: number | null | undefined, liveValue: number | null): number | null {
+  const s = validCount(snapshotValue) ? snapshotValue : null;
+  if (liveValue === null) return s;
+  return s === null ? liveValue : Math.max(s, liveValue);
 }
