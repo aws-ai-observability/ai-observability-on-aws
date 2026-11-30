@@ -1,5 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import useBaseUrl from '@docusaurus/useBaseUrl';
+import {useLocation} from '@docusaurus/router';
 import {best, liveCount, loadSnapshot, validCount} from '@site/src/components/ViewCount/snapshot';
 import styles from './styles.module.css';
 
@@ -17,6 +18,17 @@ export function useSiteViews(): SiteViewTotals | null {
   const url = useBaseUrl('/data/page-views.json');
   const [state, setState] = useState<SiteViewTotals | null>(null);
 
+  const {pathname} = useLocation();
+  const [tick, setTick] = useState(0);
+
+  // Refresh every 30 s while the tab is visible, as well as on every navigation.
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (document.visibilityState === 'visible') setTick((t) => t + 1);
+    }, 30_000);
+    return () => clearInterval(id);
+  }, []);
+
   useEffect(() => {
     let active = true;
     loadSnapshot(url).then((data) => {
@@ -27,26 +39,32 @@ export function useSiteViews(): SiteViewTotals | null {
         lessons: entries.filter(([p]) => p.startsWith('/learn/')).length,
       };
       const sum = (values: Array<number | null>) => values.reduce<number>((t, v) => t + (v ?? 0), 0);
-      setState({...totals, total: sum(entries.map(([, v]) => (validCount(v) ? v : null))), updatedAt: data.updatedAt, live: false});
+      const snapshotTotal = sum(entries.map(([, v]) => (validCount(v) ? v : null)));
+      // Keep the last live total on screen while refreshing, instead of dropping back to the snapshot.
+      setState((prev) => prev ?? {...totals, total: snapshotTotal, updatedAt: data.updatedAt, live: false});
       // Live layer: after the page has settled, read every counted page (shared, 6 at a time).
       const start = () =>
         Promise.all(entries.map(([path, v]) => liveCount(path).then((value) => best(v, value)))).then((values) => {
-          if (active) setState({...totals, total: sum(values), updatedAt: new Date().toISOString(), live: true});
+          if (active) {
+            const total = sum(values);
+            setState((prev) => ({...totals, total: Math.max(total, prev?.total ?? 0), updatedAt: new Date().toISOString(), live: true}));
+          }
         });
       const idle = (window as Window & {requestIdleCallback?: (cb: () => void) => number}).requestIdleCallback;
-      if (idle) idle(start);
+      if (tick > 0) start();
+      else if (idle) idle(start);
       else setTimeout(start, 1500);
     });
     return () => {
       active = false;
     };
-  }, [url]);
+  }, [url, pathname, tick]);
   return state;
 }
 
 export function viewsTitle(updatedAt: string, live = false): string {
   return live
-    ? 'Page views on this site, live (counts can take about two minutes to update).'
+    ? 'Page views on this site, live (updates within seconds).'
     : `Page views on this site. Updated ${new Date(updatedAt).toLocaleString()}; totals refresh hourly.`;
 }
 
