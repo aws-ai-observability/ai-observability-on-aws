@@ -47,14 +47,16 @@ This command generates static content into the `build` directory and can be serv
 ### Deployment
 
 GitHub Actions builds and deploys `main` automatically to
-https://aws-ai-observability.github.io/ai-observability-on-aws/ using
+https://aws-ai-observability.github.io/ (the organisation site, from the
+`aws-ai-observability.github.io` repository) using
 `.github/workflows/docs-ci.yaml`. GitHub Pages uses the **GitHub Actions** source.
 You can also run **Deploy GitHub Pages** manually from the Actions tab.
 
 To reproduce the hosted build locally:
 
 ```bash
-SITE_BASE_URL=/ai-observability-on-aws/ npm run build
+SITE_BASE_URL=/ npm run build
+python3 scripts/legacy-base-redirects.py build   # forwards the old /ai-observability-on-aws/ URLs
 ```
 
 Without `SITE_BASE_URL`, the local site keeps `/observability-best-practices/`

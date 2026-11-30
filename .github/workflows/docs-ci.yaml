@@ -34,7 +34,10 @@ jobs:
         run: npm run build
         working-directory: docusaurus
         env:
-          SITE_BASE_URL: /ai-observability-on-aws/
+          SITE_BASE_URL: /
+      - name: Forward the old /ai-observability-on-aws/ URLs
+        run: python3 scripts/legacy-base-redirects.py build
+        working-directory: docusaurus
       - name: Upload site
         uses: actions/upload-pages-artifact@v4
         with:
