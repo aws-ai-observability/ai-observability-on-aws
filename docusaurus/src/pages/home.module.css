@@ -16,6 +16,9 @@
 .heroVisual { min-width: 0; }
 .heroBottom { position: relative; max-width: 1216px; margin: auto; border-top: 1px solid #38514f; padding: 1.5rem 0 1.8rem; display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; }
 .heroBottom > span { font: .6875rem/1.5 var(--ifm-font-family-monospace); letter-spacing: .07em; color: #a8c4b9; }
+.heroViews { position: relative; max-width: 1216px; margin: auto; padding: 0 0 1.1rem; }
+.heroViewsCount { font: .75rem/1.5 var(--ifm-font-family-monospace); text-transform: uppercase; letter-spacing: .07em; color: #a8c4b9; }
+.heroViewsCount strong { color: var(--console-accent); font-size: .875rem; letter-spacing: .02em; }
 .heroBottom > div { display: flex; gap: 2rem; flex-wrap: wrap; font-size: .9375rem; color: #d4e2dc; }
 .intro { display: grid; grid-template-columns: 1fr 1fr; gap: 6rem; align-items: center; border-bottom: 1px solid var(--site-border); padding-top: 4.5rem; padding-bottom: 4.5rem; }
 .intro > p { color: var(--site-muted); margin: 0; font-size: 1.0625rem; line-height: 1.9; max-width: 32rem; }
@@ -37,6 +40,6 @@
 .darkButton { background: var(--ifm-color-primary); color: var(--site-on-primary); }
 .darkButton:hover { background: var(--ifm-color-primary-dark); color: var(--site-on-primary); text-decoration: none; }
 @media (min-width: 1500px) { .heroInner { padding-top: 7rem; padding-bottom: 6rem; } }
-@media (max-width: 1250px) { .heroInner { gap: 2.5rem; padding: 4rem 2rem; } .heroBottom { margin: 0 2rem; } .heroBottom > div { gap: 1rem; } }
+@media (max-width: 1250px) { .heroInner { gap: 2.5rem; padding: 4rem 2rem; } .heroBottom, .heroViews { margin: 0 2rem; } .heroBottom > div { gap: 1rem; } }
 @media (max-width: 996px) { .heroInner { grid-template-columns: 1fr; gap: 3rem; max-width: 760px; } .hero h1 { font-size: 3.3rem; } .heroDescription { max-width: 36rem; } .heroBottom { flex-direction: column; align-items: flex-start; } .intro { gap: 2rem; } .otelSection { gap: 2rem; padding: 2rem; } }
-@media (max-width: 640px) { .heroInner { padding: 2.8rem 1.25rem; } .hero h1 { font-size: 2.5rem; } .heroEyebrow { font-size: .6875rem; letter-spacing: .01em; } .heroBottom { margin: 0 1.25rem; } .heroBottom > div { gap: .75rem 1.4rem; } .intro, .otelSection, .aiGrid { grid-template-columns: 1fr; } .intro { padding-top: 3rem; padding-bottom: 3rem; } .otelSection { padding: 1.5rem; } .aiCard { padding: 1.5rem; } .closing { flex-direction: column; align-items: flex-start; } .primaryButton, .secondaryButton { flex: 1 1 auto; } }
+@media (max-width: 640px) { .heroInner { padding: 2.8rem 1.25rem; } .hero h1 { font-size: 2.5rem; } .heroEyebrow { font-size: .6875rem; letter-spacing: .01em; } .heroBottom, .heroViews { margin: 0 1.25rem; } .heroBottom > div { gap: .75rem 1.4rem; } .intro, .otelSection, .aiGrid { grid-template-columns: 1fr; } .intro { padding-top: 3rem; padding-bottom: 3rem; } .otelSection { padding: 1.5rem; } .aiCard { padding: 1.5rem; } .closing { flex-direction: column; align-items: flex-start; } .primaryButton, .secondaryButton { flex: 1 1 auto; } }
