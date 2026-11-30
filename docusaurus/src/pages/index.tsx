@@ -5,6 +5,7 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
 import LearningTracks from '@site/src/components/LearningTracks';
 import LearningJourney from '@site/src/components/LearningJourney';
 import SignalExplorer from '@site/src/components/SignalExplorer';
+import SiteViews from '@site/src/components/SiteViews';
 import styles from './home.module.css';
 
 export default function Home() {
@@ -24,6 +25,7 @@ export default function Home() {
             <h1>See the signals.<br/>Understand the system.<br/><em>Know what comes next.</em></h1>
             <p className={styles.heroDescription}>Build a clear picture of your systems. Learn the foundations, connect your telemetry, and bring AI into the way you investigate.</p>
             <div className={styles.actions}><Link className={styles.primaryButton} to="/learn/foundations/">Start with the foundations</Link><Link className={styles.secondaryButton} to="/solutions/">Explore AWS solutions</Link></div>
+            <SiteViews/>
             <div className={styles.heroFootnote}>From your first trace to your next incident.</div>
           </div>
           <div className={styles.heroVisual}><SignalExplorer/></div>

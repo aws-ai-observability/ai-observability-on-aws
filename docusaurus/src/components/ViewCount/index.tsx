@@ -1,25 +1,13 @@
 import React, {useEffect, useState} from 'react';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import styles from './styles.module.css';
+import {loadSnapshot, validCount} from './snapshot';
 
 /**
  * "1,234 views" for a catalog entry or lesson, read from the hourly snapshot the deploy writes to
  * /data/page-views.json (scripts/page-views.py). One fetch per page, shared by every card. Shows
  * nothing until the snapshot has a number for the path, so a missing snapshot never shows "0".
  */
-
-type Snapshot = {updatedAt: string; views: Record<string, number | null>};
-
-let snapshot: Promise<Snapshot | null> | null = null;
-
-function loadSnapshot(url: string): Promise<Snapshot | null> {
-  if (!snapshot) {
-    snapshot = fetch(url, {cache: 'no-cache'})
-      .then((r) => (r.ok ? (r.json() as Promise<Snapshot>) : null))
-      .catch(() => null);
-  }
-  return snapshot;
-}
 
 const format = new Intl.NumberFormat('en');
 
@@ -31,7 +19,7 @@ export default function ViewCount({path, className}: {path: string; className?: 
     let live = true;
     loadSnapshot(url).then((data) => {
       const count = data?.views?.[path];
-      if (live && data && typeof count === 'number' && Number.isSafeInteger(count) && count >= 0) {
+      if (live && data && validCount(count)) {
         setState({count, updatedAt: data.updatedAt});
       }
     });

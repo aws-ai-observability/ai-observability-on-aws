@@ -1,0 +1,16 @@
+.siteViews {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 1.4rem 0 0;
+  font-size: 0.875rem;
+  color: color-mix(in srgb, currentColor 72%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+
+.siteViews strong {
+  color: var(--console-accent, var(--ifm-color-primary));
+  font-size: 1rem;
+  font-weight: 650;
+}
