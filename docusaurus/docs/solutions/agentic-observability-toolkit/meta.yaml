@@ -1,0 +1,17 @@
+name: "Agent Telemetry Toolkit for Strands, Bedrock and AgentCore"
+slug: agentic-observability-toolkit
+content_type: solution
+description: "Open-source agentic-observability-aws: reconcile Strands and Bedrock spans to GenAI conventions, redact content, export to CloudWatch Omni or route via Collector"
+workload_type: [ai-ml]
+compute_platform: []
+backends: [cloudwatch, xray]
+signals: [traces, logs]
+iac_available: []
+partner_integrations: []
+time_to_value_minutes: 15
+instrumentation: otel
+status: active
+accelerator_link: "https://github.com/aws-ai-observability/dev-tools"
+docs_link: "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-OTLPEndpoint.html"
+last_validated: "2026-11-30"
+related_events: [genai, ai-ml]
