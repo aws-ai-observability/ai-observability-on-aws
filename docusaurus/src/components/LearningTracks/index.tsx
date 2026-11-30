@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from '@docusaurus/Link';
+import ViewCount from '@site/src/components/ViewCount';
 import {learningTracks} from '@site/src/data/learningTracks';
 
 export function TrackIcon({kind}: {kind: string}) {
@@ -19,7 +20,7 @@ export default function LearningTracks() {
   return <div className="learning-grid">{learningTracks.map(track =>
     <Link key={track.id} className="learning-card" to={track.to}>
       <span className="track-icon"><TrackIcon kind={track.icon}/></span>
-      <span className="track-content"><span className="eyebrow">{track.label}</span><h3>{track.title}</h3><p>{track.description}</p><span className="track-topics">{track.topics.join(' / ')}</span><span className="track-link">{track.linkLabel}</span></span>
+      <span className="track-content"><span className="eyebrow">{track.label}</span><h3>{track.title}</h3><p>{track.description}</p><span className="track-topics">{track.topics.join(' / ')}</span><span className="track-footer"><span className="track-link">{track.linkLabel}</span><ViewCount path={track.to}/></span></span>
     </Link>
   )}</div>;
 }
