@@ -40,7 +40,7 @@ export default function ViewCount({path, className}: {path: string; className?: 
       className={`${styles.views}${className ? ' ' + className : ''}`}
       title={
         state.live
-          ? 'Page views on this site, live (counts can take about two minutes to update).'
+          ? 'Page views on this site, live (updates within seconds).'
           : `Page views on this site. Updated ${new Date(state.updatedAt).toLocaleString()}; totals refresh hourly.`
       }
     >
