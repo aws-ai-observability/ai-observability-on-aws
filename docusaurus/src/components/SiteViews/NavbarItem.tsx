@@ -22,12 +22,12 @@ export default function SiteViewsNavbarItem({mobile}: {mobile?: boolean}) {
   if (mobile) {
     return (
       <li className="menu__list-item">
-        <span className={`menu__link ${styles.navItem}`} title={viewsTitle(state.updatedAt)}>{content}</span>
+        <span className={`menu__link ${styles.navItem}`} title={viewsTitle(state.updatedAt, state.live)}>{content}</span>
       </li>
     );
   }
   return (
-    <span className={`navbar__item ${styles.navItem}`} title={viewsTitle(state.updatedAt)}>
+    <span className={`navbar__item ${styles.navItem}`} title={viewsTitle(state.updatedAt, state.live)}>
       {content}
     </span>
   );

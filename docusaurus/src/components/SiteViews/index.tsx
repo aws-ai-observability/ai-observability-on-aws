@@ -1,6 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import useBaseUrl from '@docusaurus/useBaseUrl';
-import {loadSnapshot, validCount} from '@site/src/components/ViewCount/snapshot';
+import {best, liveCount, loadSnapshot, validCount} from '@site/src/components/ViewCount/snapshot';
 import styles from './styles.module.css';
 
 /**
@@ -10,7 +10,7 @@ import styles from './styles.module.css';
 
 const format = new Intl.NumberFormat('en');
 
-export type SiteViewTotals = {total: number; guides: number; lessons: number; updatedAt: string};
+export type SiteViewTotals = {total: number; guides: number; lessons: number; updatedAt: string; live: boolean};
 
 /** Cumulative views across all counted pages, or null until the snapshot loads. */
 export function useSiteViews(): SiteViewTotals | null {
@@ -18,27 +18,36 @@ export function useSiteViews(): SiteViewTotals | null {
   const [state, setState] = useState<SiteViewTotals | null>(null);
 
   useEffect(() => {
-    let live = true;
+    let active = true;
     loadSnapshot(url).then((data) => {
-      if (!live || !data?.views) return;
+      if (!active || !data?.views) return;
       const entries = Object.entries(data.views);
-      setState({
-        total: entries.reduce((sum, [, v]) => sum + (validCount(v) ? v : 0), 0),
+      const totals = {
         guides: entries.filter(([p]) => p.startsWith('/solutions/')).length,
         lessons: entries.filter(([p]) => p.startsWith('/learn/')).length,
-        updatedAt: data.updatedAt,
-      });
+      };
+      const sum = (values: Array<number | null>) => values.reduce<number>((t, v) => t + (v ?? 0), 0);
+      setState({...totals, total: sum(entries.map(([, v]) => (validCount(v) ? v : null))), updatedAt: data.updatedAt, live: false});
+      // Live layer: after the page has settled, read every counted page (shared, 6 at a time).
+      const start = () =>
+        Promise.all(entries.map(([path, v]) => liveCount(path).then((value) => best(v, value)))).then((values) => {
+          if (active) setState({...totals, total: sum(values), updatedAt: new Date().toISOString(), live: true});
+        });
+      const idle = (window as Window & {requestIdleCallback?: (cb: () => void) => number}).requestIdleCallback;
+      if (idle) idle(start);
+      else setTimeout(start, 1500);
     });
     return () => {
-      live = false;
+      active = false;
     };
   }, [url]);
-
   return state;
 }
 
-export function viewsTitle(updatedAt: string): string {
-  return `Page views on this site. Updated ${new Date(updatedAt).toLocaleString()}; totals refresh hourly.`;
+export function viewsTitle(updatedAt: string, live = false): string {
+  return live
+    ? 'Page views on this site, live (counts can take about two minutes to update).'
+    : `Page views on this site. Updated ${new Date(updatedAt).toLocaleString()}; totals refresh hourly.`;
 }
 
 export default function SiteViews({className, inline = false}: {className?: string; inline?: boolean}) {
@@ -48,7 +57,7 @@ export default function SiteViews({className, inline = false}: {className?: stri
   return (
     <Tag
       className={`${styles.siteViews}${inline ? ' ' + styles.inline : ''}${className ? ' ' + className : ''}`}
-      title={viewsTitle(state.updatedAt)}
+      title={viewsTitle(state.updatedAt, state.live)}
     >
       <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
