@@ -46,6 +46,9 @@
       "pattern": "https://github.com/aws-observability/aws-otel-community/tree/master/sample-apps/prometheus"
     },
     {
+      "pattern": "^https://www\\.npmjs\\.com/"
+    },
+    {
       "pattern": [
         "localhost"
       ]
