@@ -211,4 +211,5 @@ Invocation logs contain prompts and responses. Don't put secrets or personal dat
 
 ## Related Solutions
 
+- [Agent Telemetry Toolkit](../agentic-observability-toolkit/) — reconcile Strands and Bedrock spans to GenAI conventions, redact content, and route to CloudWatch or other backends
 - [Coding Agents Observability](../coding-agents-observability/) — OTel-based telemetry for Claude Code, Codex, and Copilot developer fleets
