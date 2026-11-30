@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Layout from '@theme/Layout';
 import Link from '@docusaurus/Link';
+import ViewCount from '@site/src/components/ViewCount';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import styles from './solutions.module.css';
@@ -505,6 +506,8 @@ export default function SolutionsPage(): React.ReactElement {
 
                   {/* Freshness. Month precision only: last_validated is a
                       re-test date, and day precision implies more than it means. */}
+                  <ViewCount path={`/solutions/${sol.slug}/`} />
+
                   {sol.last_validated && (
                     <span className={styles.lastUpdated}>
                       {t.updated} {formatValidated(sol.last_validated, dateLocale)}
