@@ -42,6 +42,9 @@ const config = {
     },
   },
 
+  // Counts views of catalog entries and lessons on the production site (scripts/page-views.py).
+  clientModules: [require.resolve('./src/clientModules/pageViews.js')],
+
   presets: [
     [
       'classic',

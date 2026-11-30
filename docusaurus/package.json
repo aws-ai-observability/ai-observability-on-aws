@@ -12,7 +12,7 @@
     "serve": "docusaurus serve",
     "write-translations": "docusaurus write-translations",
     "write-heading-ids": "docusaurus write-heading-ids",
-    "prebuild": "python3 scripts/package-learning-lab.py"
+    "prebuild": "python3 scripts/package-learning-lab.py && python3 scripts/page-views.py paths"
   },
   "dependencies": {
     "@docusaurus/core": "^3.7.0",
