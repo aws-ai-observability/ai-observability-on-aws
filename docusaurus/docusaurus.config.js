@@ -133,8 +133,6 @@ const config = {
             {label: 'Platform health', to: '/platform/'},
             {label: 'Incident walkthrough', to: '/learn/checkout-incident/'},
           ]},
-          {to: '/investigate/', label: 'Investigate', position: 'left'},
-          {to: '/incidents/', label: 'Incidents', position: 'left'},
           {label: 'Tools', position: 'left', items: [
             {label: 'Agent telemetry toolkit', to: '/solutions/agentic-observability-toolkit/'},
             {label: 'Quickstart', href: 'https://github.com/aws-ai-observability/dev-tools/blob/main/docs/quickstart.md'},
@@ -142,6 +140,8 @@ const config = {
             {label: 'TypeScript SDK (npm)', href: 'https://www.npmjs.com/package/agentic-observability-aws'},
             {label: 'Source on GitHub', href: 'https://github.com/aws-ai-observability/dev-tools'},
           ]},
+          {to: '/investigate/', label: 'Investigate', position: 'left'},
+          {to: '/incidents/', label: 'Incidents', position: 'left'},
           {
             href: 'https://awsworkshop.io/cloudops?trk=d12ac22e-c3d0-4081-9e94-e2f911079e70&sc_channel=el',
             position: 'right',
