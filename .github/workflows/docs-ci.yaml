@@ -3,6 +3,9 @@ name: Deploy GitHub Pages
 on:
   push:
     branches: [main]
+  # Hourly: refresh the page-view snapshot the catalog and lesson cards read.
+  schedule:
+    - cron: '17 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -37,6 +40,9 @@ jobs:
           SITE_BASE_URL: /
       - name: Forward the old /ai-observability-on-aws/ URLs
         run: python3 scripts/legacy-base-redirects.py build
+        working-directory: docusaurus
+      - name: Snapshot page-view totals
+        run: python3 scripts/page-views.py snapshot build/data/page-views.json
         working-directory: docusaurus
       - name: Upload site
         uses: actions/upload-pages-artifact@v4
