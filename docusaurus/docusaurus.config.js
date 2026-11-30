@@ -129,6 +129,7 @@ const config = {
           {label: 'AIOps', position: 'left', items: [
             {label: 'AWS AIOps guidance', to: '/solutions/cw-omni-guide/'},
             {label: 'AI workload monitoring', to: '/solutions/genai-observability/'},
+            {label: 'Agent telemetry toolkit', to: '/solutions/agentic-observability-toolkit/'},
             {label: 'AI workload workspace', to: '/ai-workloads/'},
             {label: 'Platform health', to: '/platform/'},
             {label: 'Incident walkthrough', to: '/learn/checkout-incident/'},
@@ -172,6 +173,7 @@ const config = {
             {label: 'OpenTelemetry lab', to: '/learn/instrumentation-lab/'},
             {label: 'Incident walkthrough', to: '/learn/checkout-incident/'},
             {label: 'AI workload observability', to: '/solutions/genai-observability/'},
+            {label: 'Agent telemetry toolkit', to: '/solutions/agentic-observability-toolkit/'},
           ]},
           {title: 'Keep exploring', items: [
             {label: 'OpenTelemetry', href: 'https://opentelemetry.io/docs/'},
