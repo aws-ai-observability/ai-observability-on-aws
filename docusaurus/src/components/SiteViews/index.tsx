@@ -10,9 +10,12 @@ import styles from './styles.module.css';
 
 const format = new Intl.NumberFormat('en');
 
-export default function SiteViews({className}: {className?: string}) {
+export type SiteViewTotals = {total: number; guides: number; lessons: number; updatedAt: string};
+
+/** Cumulative views across all counted pages, or null until the snapshot loads. */
+export function useSiteViews(): SiteViewTotals | null {
   const url = useBaseUrl('/data/page-views.json');
-  const [state, setState] = useState<{total: number; guides: number; lessons: number; updatedAt: string} | null>(null);
+  const [state, setState] = useState<SiteViewTotals | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -31,11 +34,21 @@ export default function SiteViews({className}: {className?: string}) {
     };
   }, [url]);
 
+  return state;
+}
+
+export function viewsTitle(updatedAt: string): string {
+  return `Page views on this site. Updated ${new Date(updatedAt).toLocaleString()}; totals refresh hourly.`;
+}
+
+export default function SiteViews({className, inline = false}: {className?: string; inline?: boolean}) {
+  const state = useSiteViews();
   if (!state) return null;
+  const Tag = inline ? 'span' : 'p';
   return (
-    <p
-      className={`${styles.siteViews}${className ? ' ' + className : ''}`}
-      title={`Page views on this site. Updated ${new Date(state.updatedAt).toLocaleString()}; totals refresh hourly.`}
+    <Tag
+      className={`${styles.siteViews}${inline ? ' ' + styles.inline : ''}${className ? ' ' + className : ''}`}
+      title={viewsTitle(state.updatedAt)}
     >
       <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
@@ -45,6 +58,6 @@ export default function SiteViews({className}: {className?: string}) {
       <span>
         {state.total === 1 ? 'page view' : 'page views'} across {state.guides} AWS guides and {state.lessons} lessons
       </span>
-    </p>
+    </Tag>
   );
 }
