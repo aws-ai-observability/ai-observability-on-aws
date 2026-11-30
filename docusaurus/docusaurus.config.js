@@ -22,7 +22,7 @@ const config = {
   // GitHub pages deployment config.
   // If you aren't using GitHub pages, you don't need these.
   organizationName: 'aws-ai-observability',
-  projectName: 'ai-observability-on-aws',
+  projectName: 'aws-ai-observability.github.io',
 
   trailingSlash: true,
   onBrokenLinks: 'warn',
@@ -142,7 +142,7 @@ const config = {
             label: 'Events',
           },
           {
-            href: 'https://github.com/aws-ai-observability/ai-observability-on-aws',
+            href: 'https://github.com/aws-ai-observability/aws-ai-observability.github.io',
             label: 'GitHub',
             position: 'right',
           },
@@ -178,7 +178,7 @@ const config = {
           {title: 'Keep exploring', items: [
             {label: 'OpenTelemetry', href: 'https://opentelemetry.io/docs/'},
             {label: 'AWS Observability Best Practices', href: 'https://aws-observability.github.io/observability-best-practices/'},
-            {label: 'Contribute on GitHub', href: 'https://github.com/aws-ai-observability/ai-observability-on-aws'},
+            {label: 'Contribute on GitHub', href: 'https://github.com/aws-ai-observability/aws-ai-observability.github.io'},
           ]},
         ],
         copyright: 'AWS AI Observability · Based on the open-source <a href="https://aws-observability.github.io/observability-best-practices/" target="_blank" rel="noopener noreferrer">AWS Observability Best Practices</a> guide (<a href="https://github.com/aws-observability/observability-best-practices/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT-0 license</a>).',
