@@ -25,11 +25,11 @@ export default function Home() {
             <h1>See the signals.<br/>Understand the system.<br/><em>Know what comes next.</em></h1>
             <p className={styles.heroDescription}>Build a clear picture of your systems. Learn the foundations, connect your telemetry, and bring AI into the way you investigate.</p>
             <div className={styles.actions}><Link className={styles.primaryButton} to="/learn/foundations/">Start with the foundations</Link><Link className={styles.secondaryButton} to="/solutions/">Explore AWS solutions</Link></div>
-            <SiteViews/>
             <div className={styles.heroFootnote}>From your first trace to your next incident.</div>
           </div>
           <div className={styles.heroVisual}><SignalExplorer/></div>
         </div>
+        <div className={styles.heroViews}><SiteViews inline className={styles.heroViewsCount}/></div>
         <div className={styles.heroBottom}><span>BUILD UNDERSTANDING ACROSS THE STACK</span><div><span>OpenTelemetry</span><span>Amazon CloudWatch</span><span>Prometheus</span><span>Grafana</span></div></div>
       </section>
 
